@@ -1,5 +1,5 @@
-import type { ResourceSuggestion, Urgency } from "../../../types/incident";
-import type { ExtractorOutput } from "./extractor";
+import type { ResourceSuggestion, Urgency } from "../../../types/incident.ts";
+import type { ExtractorOutput } from "./extractor.ts";
 
 export const PROMPT_VERSION = "v1.0.0";
 

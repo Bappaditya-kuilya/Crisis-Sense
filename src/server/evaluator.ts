@@ -5,9 +5,9 @@ import type {
   EvalCaseResult,
   Urgency,
   UrgencyConfusionMatrix,
-} from "../types/incident";
-import { runFiveAgentPipeline } from "./orchestrator";
-import { evaluateDuplicateMerge } from "./prompts/v1/deduper";
+} from "../types/incident.ts";
+import { runFiveAgentPipeline } from "./orchestrator.ts";
+import { evaluateDuplicateMerge } from "./prompts/v1/deduper.ts";
 
 export interface EvalDatasetEntry {
   id: string;

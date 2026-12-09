@@ -3,32 +3,32 @@ import {
   ExtractedIncidentSchema,
   type AgentTraceEntry,
   type ExtractedIncident,
-} from "../types/incident";
-import { getGeminiClient, GEMINI_MODEL, withTimeout } from "./geminiClient";
-import { runSecurityGuard, type SecurityGuardResult } from "./security";
-import { runDeterministicFallback } from "./fallbackTriage";
-import { BoundedTtlCache, geminiCircuitBreaker } from "./circuitBreaker";
+} from "../types/incident.ts";
+import { getGeminiClient, GEMINI_MODEL, withTimeout } from "./geminiClient.ts";
+import { runSecurityGuard, type SecurityGuardResult } from "./security.ts";
+import { runDeterministicFallback } from "./fallbackTriage.ts";
+import { BoundedTtlCache, geminiCircuitBreaker } from "./circuitBreaker.ts";
 import {
   EXTRACTOR_RESPONSE_SCHEMA,
   EXTRACTOR_SYSTEM_INSTRUCTION,
   PROMPT_VERSION,
   buildExtractorPrompt,
   type ExtractorOutput,
-} from "./prompts/v1/extractor";
+} from "./prompts/v1/extractor.ts";
 import {
   PRIORITIZER_RESPONSE_SCHEMA,
   PRIORITIZER_SYSTEM_INSTRUCTION,
   buildPrioritizerPrompt,
   deterministicPrioritize,
   type PrioritizerOutput,
-} from "./prompts/v1/prioritizer";
+} from "./prompts/v1/prioritizer.ts";
 import {
   evaluateDuplicateMerge,
   type DedupeCandidate,
   type DedupeDecision,
-} from "./prompts/v1/deduper";
-import { buildSuggestedResources } from "./prompts/v1/planner";
-import { runAuditor } from "./prompts/v1/auditor";
+} from "./prompts/v1/deduper.ts";
+import { buildSuggestedResources } from "./prompts/v1/planner.ts";
+import { runAuditor } from "./prompts/v1/auditor.ts";
 
 export interface PipelineRunResult {
   security: SecurityGuardResult;

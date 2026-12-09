@@ -1,5 +1,5 @@
-import type { EvalBenchmarkSummary, IncidentCluster, QueueStats } from "../types/incident";
-import { URGENCY_RANK } from "../types/incident";
+import type { EvalBenchmarkSummary, IncidentCluster, QueueStats } from "../types/incident.ts";
+import { URGENCY_RANK } from "../types/incident.ts";
 
 export interface SitRepSummary {
   generated_at: string;

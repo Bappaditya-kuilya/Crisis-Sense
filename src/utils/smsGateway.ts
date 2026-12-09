@@ -1,4 +1,4 @@
-import { COASTAL_LANDMARKS } from "./reliefResources";
+import { COASTAL_LANDMARKS } from "./reliefResources.ts";
 
 export interface ParsedOfflineSms {
   raw_body: string;

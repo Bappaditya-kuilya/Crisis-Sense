@@ -19,10 +19,13 @@ export class ApiCircuitBreaker {
   private openedAt = 0;
   private totalTrips = 0;
 
-  constructor(
-    private readonly failureThreshold = 3,
-    private readonly cooldownMs = 60_000
-  ) {}
+  private readonly failureThreshold: number;
+  private readonly cooldownMs: number;
+
+  constructor(failureThreshold = 3, cooldownMs = 60_000) {
+    this.failureThreshold = failureThreshold;
+    this.cooldownMs = cooldownMs;
+  }
 
   canRequest(nowMs = Date.now()): boolean {
     if (this.state === "closed") return true;
@@ -82,10 +85,13 @@ export class BoundedTtlCache<T> {
   private hits = 0;
   private misses = 0;
 
-  constructor(
-    private readonly ttlMs = 15 * 60 * 1000,
-    private readonly maxEntries = 250
-  ) {}
+  private readonly ttlMs: number;
+  private readonly maxEntries: number;
+
+  constructor(ttlMs = 15 * 60 * 1000, maxEntries = 250) {
+    this.ttlMs = ttlMs;
+    this.maxEntries = maxEntries;
+  }
 
   get(key: string, nowMs = Date.now()): T | undefined {
     const entry = this.store.get(key);

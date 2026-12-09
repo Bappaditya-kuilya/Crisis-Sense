@@ -1,7 +1,7 @@
 import { Type } from "@google/genai";
-import type { Urgency } from "../../../types/incident";
-import type { ExtractorOutput } from "./extractor";
-import { wrapUntrustedMessage } from "../../security";
+import type { Urgency } from "../../../types/incident.ts";
+import type { ExtractorOutput } from "./extractor.ts";
+import { wrapUntrustedMessage } from "../../security.ts";
 
 export const PROMPT_VERSION = "v1.0.0";
 

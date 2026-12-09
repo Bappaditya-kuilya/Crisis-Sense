@@ -10,15 +10,15 @@ import {
   type SourceMessageRecord,
   type Urgency,
   type VerificationStatus,
-} from "../../types/incident";
-import { resolveKnownCoordinates } from "../geoGazetteer";
+} from "../../types/incident.ts";
+import { resolveKnownCoordinates } from "../geoGazetteer.ts";
 import {
   buildIntakeRate24h,
   type IntakeEventRecord,
   type IntakeRateSummary,
-} from "../../utils/intakeRate";
-import { getDb } from "./connection";
-import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedIncidents";
+} from "../../utils/intakeRate.ts";
+import { getDb } from "./connection.ts";
+import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedIncidents.ts";
 
 function inferThumbnailKind(
   text: string,

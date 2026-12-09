@@ -5,9 +5,9 @@ import type {
   ResourceSuggestion,
   Urgency,
   VerificationStatus,
-} from "../../types/incident";
-import { resolveKnownCoordinates } from "../geoGazetteer";
-import { PROMPT_VERSION } from "../prompts/v1/extractor";
+} from "../../types/incident.ts";
+import { resolveKnownCoordinates } from "../geoGazetteer.ts";
+import { PROMPT_VERSION } from "../prompts/v1/extractor.ts";
 
 export function seedIntakeEventsIfEmpty(db: Database.Database): void {
   const row = db.prepare("SELECT COUNT(*) as cnt FROM intake_events").get() as { cnt: number };

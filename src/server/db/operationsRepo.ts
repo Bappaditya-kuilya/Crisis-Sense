@@ -7,9 +7,9 @@ import type {
   RescueUnit,
   RescueUnitStatus,
   RescueUnitType,
-} from "../../types/incident";
-import { deriveResourceStatus } from "../../utils/reliefResources";
-import { getDb } from "./connection";
+} from "../../types/incident.ts";
+import { deriveResourceStatus } from "../../utils/reliefResources.ts";
+import { getDb } from "./connection.ts";
 
 export function listPublicAdvisories(activeOnly = false): PublicAdvisory[] {
   const db = getDb();

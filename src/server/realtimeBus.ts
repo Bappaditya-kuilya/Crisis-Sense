@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import type { Response } from "express";
-import type { RealtimeEventPayload, RealtimeEventType } from "../types/incident";
+import type { RealtimeEventPayload, RealtimeEventType } from "../types/incident.ts";
 
 const MAX_RECENT_EVENTS = 40;
 export const MAX_SSE_CLIENTS = 100;

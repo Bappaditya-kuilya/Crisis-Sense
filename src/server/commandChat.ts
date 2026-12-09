@@ -1,6 +1,6 @@
 import type { Content, GenerateContentResponse } from "@google/genai";
-import { getGeminiClient, hasGeminiApiKey } from "./geminiClient";
-import { runSecurityGuard } from "./security";
+import { getGeminiClient, hasGeminiApiKey } from "./geminiClient.ts";
+import { runSecurityGuard } from "./security.ts";
 import type {
   CoastalWeatherSnapshot,
   CommandChatModel,
@@ -11,7 +11,7 @@ import type {
   PublicAdvisory,
   QueueStats,
   RescueUnit,
-} from "../types/incident";
+} from "../types/incident.ts";
 
 export interface ChatPersonaConfig {
   id: CommandChatRole;

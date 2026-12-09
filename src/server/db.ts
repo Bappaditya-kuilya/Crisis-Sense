@@ -1,4 +1,4 @@
-export { getDb } from "./db/connection";
+export { getDb } from "./db/connection.ts";
 export {
   approveResourcePlan,
   computeQueueStats,
@@ -10,7 +10,7 @@ export {
   resetIncidentsToSeed,
   saveEvalSummary,
   verifyIncidentCluster,
-} from "./db/incidentsRepo";
+} from "./db/incidentsRepo.ts";
 export {
   createPublicAdvisory,
   listLiveReliefResources,
@@ -19,4 +19,4 @@ export {
   togglePublicAdvisory,
   updateReliefResourceOccupancy,
   updateRescueUnitStatus,
-} from "./db/operationsRepo";
+} from "./db/operationsRepo.ts";

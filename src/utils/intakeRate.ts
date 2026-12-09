@@ -1,4 +1,4 @@
-import type { Urgency } from "../types/incident";
+import type { Urgency } from "../types/incident.ts";
 
 export interface IntakeEventRecord {
   received_at: string;

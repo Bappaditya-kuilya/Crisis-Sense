@@ -1,4 +1,4 @@
-import type { CoastalWeatherSnapshot } from "../types/incident";
+import type { CoastalWeatherSnapshot } from "../types/incident.ts";
 
 const HALDIA_COAST_LAT = 22.0257;
 const HALDIA_COAST_LNG = 88.0583;

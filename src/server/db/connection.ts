@@ -1,25 +1,36 @@
 import Database from "better-sqlite3";
 import fs from "fs";
+import os from "os";
 import path from "path";
-import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedIncidents";
+import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedIncidents.ts";
 import {
   seedAdvisoriesIfEmpty,
   seedReliefResourcesIfEmpty,
   seedRescueUnitsIfEmpty,
-} from "./seedOperations";
+} from "./seedOperations.ts";
 
-const DATA_DIR = process.env.DATA_DIR?.trim()
-  ? path.resolve(process.env.DATA_DIR.trim())
-  : path.resolve(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "crisissense.sqlite");
+function resolveWritableDbPath(): string {
+  const preferredDir = process.env.DATA_DIR?.trim()
+    ? path.resolve(process.env.DATA_DIR.trim())
+    : path.resolve(process.cwd(), "data");
+  try {
+    fs.mkdirSync(preferredDir, { recursive: true });
+    fs.accessSync(preferredDir, fs.constants.W_OK);
+    return path.join(preferredDir, "crisissense.sqlite");
+  } catch {
+    const fallbackDir = path.join(os.tmpdir(), "crisissense-data");
+    fs.mkdirSync(fallbackDir, { recursive: true });
+    return path.join(fallbackDir, "crisissense.sqlite");
+  }
+}
 
 let dbInstance: Database.Database | null = null;
 
 export function getDb(): Database.Database {
   if (dbInstance) return dbInstance;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
 
-  const db = new Database(DB_PATH);
+  const dbPath = resolveWritableDbPath();
+  const db = new Database(dbPath);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 

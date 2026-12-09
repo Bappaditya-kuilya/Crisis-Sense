@@ -1,6 +1,6 @@
 import { Type } from "@google/genai";
-import { wrapUntrustedMessage } from "../../security";
-import type { DetectedLanguage } from "../../../types/incident";
+import { wrapUntrustedMessage } from "../../security.ts";
+import type { DetectedLanguage } from "../../../types/incident.ts";
 
 export const PROMPT_VERSION = "v1.0.0";
 

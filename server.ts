@@ -4,7 +4,7 @@ import express from "express";
 import fs from "fs";
 import http from "http";
 import path from "path";
-import { createServer as createViteServer } from "vite";
+import { fileURLToPath } from "url";
 import {
   ApprovePlanSchema,
   CommandChatRequestSchema,
@@ -19,7 +19,7 @@ import {
   type EvalBenchmarkSummary,
   type IncidentCluster,
   type SimulateNightMessage,
-} from "./src/types/incident";
+} from "./src/types/incident.ts";
 import {
   approveResourcePlan,
   computeQueueStats,
@@ -38,29 +38,29 @@ import {
   updateReliefResourceOccupancy,
   updateRescueUnitStatus,
   verifyIncidentCluster,
-} from "./src/server/db";
+} from "./src/server/db.ts";
 import {
   getTriageCacheStats,
   runFiveAgentPipeline,
-} from "./src/server/orchestrator";
-import { geminiCircuitBreaker } from "./src/server/circuitBreaker";
-import { createRateLimiter } from "./src/server/rateLimiter";
-import { hasGeminiApiKey } from "./src/server/geminiClient";
-import { runLabelledBenchmark } from "./src/server/evaluator";
-import { PROMPT_VERSION } from "./src/server/prompts/v1/extractor";
-import { ACTIVE_PROMPT_RELEASE, PROMPT_REGISTRY } from "./src/server/prompts/registry";
-import { buildCommandSitRep } from "./src/utils/sitrep";
-import { realtimeBus } from "./src/server/realtimeBus";
-import { getCoastalWeatherSnapshot } from "./src/server/weatherProxy";
-import { runSecurityGuard } from "./src/server/security";
-import { runGoogleMapsGrounding } from "./src/server/mapsGrounding";
-import { buildTwilioTwimlReceipt, parseOfflineSmsPayload } from "./src/utils/smsGateway";
+} from "./src/server/orchestrator.ts";
+import { geminiCircuitBreaker } from "./src/server/circuitBreaker.ts";
+import { createRateLimiter } from "./src/server/rateLimiter.ts";
+import { hasGeminiApiKey } from "./src/server/geminiClient.ts";
+import { runLabelledBenchmark } from "./src/server/evaluator.ts";
+import { PROMPT_VERSION } from "./src/server/prompts/v1/extractor.ts";
+import { ACTIVE_PROMPT_RELEASE, PROMPT_REGISTRY } from "./src/server/prompts/registry.ts";
+import { buildCommandSitRep } from "./src/utils/sitrep.ts";
+import { realtimeBus } from "./src/server/realtimeBus.ts";
+import { getCoastalWeatherSnapshot } from "./src/server/weatherProxy.ts";
+import { runSecurityGuard } from "./src/server/security.ts";
+import { runGoogleMapsGrounding } from "./src/server/mapsGrounding.ts";
+import { buildTwilioTwimlReceipt, parseOfflineSmsPayload } from "./src/utils/smsGateway.ts";
 import {
   CHAT_PERSONAS,
   classifyGeminiChatError,
   runCommandChatTurn,
   streamCommandChatTurn,
-} from "./src/server/commandChat";
+} from "./src/server/commandChat.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -869,6 +869,7 @@ async function startServer() {
       res.sendFile(path.join(distDir, "index.html"));
     });
   } else {
+    const { createServer: createViteServer } = await import("vite");
     const disableHmr = process.env.DISABLE_HMR === "true";
     const vite = await createViteServer({
       server: {
@@ -890,8 +891,8 @@ async function startServer() {
 
 // Only auto-start when run directly (not when imported in tests)
 const isMainModule =
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isMainModule) {
   startServer().catch((err) => {

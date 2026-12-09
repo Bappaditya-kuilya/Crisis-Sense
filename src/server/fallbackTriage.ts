@@ -1,11 +1,11 @@
-import type { DetectedLanguage, ExtractedIncident } from "../types/incident";
-import { ExtractedIncidentSchema } from "../types/incident";
-import { KNOWN_LOCATIONS } from "./geoGazetteer";
-import type { ExtractorOutput } from "./prompts/v1/extractor";
-import { deterministicPrioritize } from "./prompts/v1/prioritizer";
-import { buildSuggestedResources } from "./prompts/v1/planner";
-import { runAuditor } from "./prompts/v1/auditor";
-import { PROMPT_VERSION } from "./prompts/v1/extractor";
+import type { DetectedLanguage, ExtractedIncident } from "../types/incident.ts";
+import { ExtractedIncidentSchema } from "../types/incident.ts";
+import { KNOWN_LOCATIONS } from "./geoGazetteer.ts";
+import type { ExtractorOutput } from "./prompts/v1/extractor.ts";
+import { deterministicPrioritize } from "./prompts/v1/prioritizer.ts";
+import { buildSuggestedResources } from "./prompts/v1/planner.ts";
+import { runAuditor } from "./prompts/v1/auditor.ts";
+import { PROMPT_VERSION } from "./prompts/v1/extractor.ts";
 
 const NUMBER_WORDS: Record<string, number> = {
   ek: 1,

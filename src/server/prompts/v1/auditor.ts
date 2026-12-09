@@ -1,5 +1,5 @@
-import type { ExtractorOutput } from "./extractor";
-import type { PrioritizerOutput } from "./prioritizer";
+import type { ExtractorOutput } from "./extractor.ts";
+import type { PrioritizerOutput } from "./prioritizer.ts";
 
 export const PROMPT_VERSION = "v1.0.0";
 

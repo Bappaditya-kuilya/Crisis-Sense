@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
-import type { RescueUnitStatus, RescueUnitType } from "../../types/incident";
-import { EMERGENCY_RELIEF_RESOURCES, deriveResourceStatus } from "../../utils/reliefResources";
+import type { RescueUnitStatus, RescueUnitType } from "../../types/incident.ts";
+import { EMERGENCY_RELIEF_RESOURCES, deriveResourceStatus } from "../../utils/reliefResources.ts";
 
 export function seedAdvisoriesIfEmpty(db: Database.Database): void {
   const row = db.prepare("SELECT COUNT(*) as cnt FROM public_advisories").get() as { cnt: number };

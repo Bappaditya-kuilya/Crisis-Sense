@@ -1,4 +1,4 @@
-import { resolveKnownCoordinates } from "../../geoGazetteer";
+import { resolveKnownCoordinates } from "../../geoGazetteer.ts";
 
 export const PROMPT_VERSION = "v1.0.0";
 
