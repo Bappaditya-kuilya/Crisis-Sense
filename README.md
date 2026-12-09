@@ -138,8 +138,8 @@ flowchart LR
   Triage -.->|"API Outage / 429 / Circuit Open"| Resilience
   Triage --> SQLite
   CmdChat --> SQLite
-  Server --> SSEBus
-  Server --> OpenMeteo
+  Routes --> SSEBus
+  Routes --> OpenMeteo
   Client -.->|"Optional Operator Sign-In"| Firestore
 ```
 
@@ -151,36 +151,36 @@ flowchart LR
 sequenceDiagram
   autonumber
   participant C as Citizen / Operator / Twilio SMS
-  participant E as Express API (/api/triage or /api/webhooks/twilio-sms)
+  participant E as Express API
   participant G as 1. SecurityGuard
   participant V as 2. VisionHazardInspector
-  participant X as 3. Extractor (Gemini / Fallback)
+  participant X as 3. Extractor
   participant P as 4. Prioritizer
-  participant A as 5. Auditor (Zero-Hallucination Gate)
-  participant D as 6. Deduper (Location-Evidence Gate)
-  participant PL as 7. Planner (Suggestion-Only)
+  participant A as 5. Auditor
+  participant D as 6. Deduper
+  participant PL as 7. Planner
   participant DB as SQLite WAL + SSE Bus
 
   C->>E: Submit text, voice transcript, photo, or offline SMS
-  E->>E: Zod schema validation + Socket-IP LRU rate limit
+  E->>E: Zod schema validation and Socket-IP LRU rate limit
   E->>G: Strip Unicode/4-pass XSS, mask PII/PAN, detect prompt injection
-  G-->>E: sanitized_text + pii_redacted_count + injection_flag
+  G-->>E: sanitized_text, pii_redacted_count, injection_flag
   opt Optional Field Photo Attached
-    E->>V: Inspect flood/injury visual hazards (location guessing forbidden)
+    E->>V: Inspect flood and injury visual hazards (location guessing forbidden)
     V-->>E: visual_hazard_summary
   end
-  E->>X: Extract strict JSON (language, location + verbatim evidence, people, injuries, needs)
-  alt Gemini Available & Circuit Closed
+  E->>X: Extract strict JSON (language, location + evidence, people, injuries, needs)
+  alt Gemini Available and Circuit Closed
     X-->>E: Structured extraction via gemini-4-hydrogen
   else Quota 429 / Timeout / Circuit Open / Offline
     X-->>E: Deterministic offline rule-engine fallback (100% Critical recall floor)
   end
-  E->>P: Score 0–100 (P0 Critical → P3 Low) + plain-language reason
-  E->>A: Verify location_evidence substring; scrub ungrounded fields; set verification flags
+  E->>P: Score 0-100 (P0 Critical to P3 Low) with plain-language reason
+  E->>A: Verify location_evidence substring, scrub ungrounded fields, set verification flags
   E->>D: Compare against active clusters (refuse merge if location_evidence is null)
-  E->>PL: Rank suggestion-only response teams (suggestion_only: true, operator_approved: false)
-  E->>DB: Persist cluster + masked source_message + intake_event & publish SSE alert
-  DB-->>C: HTTP 201 (Ranked Cluster + Updated Stats + TwiML Receipt if SMS)
+  E->>PL: Rank suggestion-only response teams (suggestion_only=true, operator_approved=false)
+  E->>DB: Persist cluster, masked source_message, intake_event and publish SSE alert
+  DB-->>C: HTTP 201 (Ranked Cluster, Updated Stats, TwiML Receipt if SMS)
 ```
 
 ---
@@ -190,12 +190,12 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> Closed
-  Closed --> Closed : Gemini call succeeds (reset failure counter, store in 15m LRU cache max 250)
+  Closed --> Closed : Gemini call succeeds (reset failures, cache 15m LRU max 250)
   Closed --> Open : 3 consecutive errors OR immediate HTTP 429 rate-limit
-  Open --> Open : Cooldown active (< 60s) → Instant deterministic offline fallback (0 API calls)
+  Open --> Open : Cooldown active (under 60s) - Instant deterministic offline fallback
   Open --> HalfOpen : 60s cooldown elapsed
   HalfOpen --> Closed : Single probe call succeeds
-  HalfOpen --> Open : Probe fails → Re-open 60s cooldown
+  HalfOpen --> Open : Probe fails - Re-open 60s cooldown
 ```
 
 ---
@@ -204,16 +204,16 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-  Start["Zero-Data Coastal Zone<br/>Citizen Handset (?mode=sos → Offline SMS Gateway)"]
+  Start["Zero-Data Coastal Zone<br/>Citizen Handset (?mode=sos - Offline SMS Gateway)"]
   Input["Compose Compact Keypad Code or EN/HI/BN Text<br/>e.g. SOS HALDIA P:6 INJ:Y NEED:BOAT,AMBULANCE"]
-  LocalParse["Zero-Latency Client Parser Preview<br/>GSM-7 / UCS-2 Segments · Masked Alias (+91 ••••• ••345)<br/>Location Hint · People Count · Injury Flag · Needs"]
+  LocalParse["Zero-Latency Client Parser Preview<br/>GSM-7 / UCS-2 Segments - Masked Alias<br/>Location Hint - People Count - Injury Flag - Needs"]
   NetCheck{"Cell Signal Mode?"}
   Outbox["Offline Handset Outbox (localStorage)<br/>Queues unsent SMS with offline_queued_at timestamp"]
-  Flush["Restore Signal & Deliver All<br/>(Auto-restores Online state & flushes FIFO)"]
-  Webhook["POST /api/webhooks/twilio-sms<br/>Accepts JSON & application/x-www-form-urlencoded"]
-  Pipeline["7-Stage Triage Pipeline<br/>Persists as SMS channel · Masks sender PII<br/>Withholds unlocated SMS from verified map"]
-  SSE["Real-Time SSE Alert → Control Room Queue"]
-  TwiML["XML-Escaped TwiML Auto-Reply Receipt<br/>&lt;Response&gt;&lt;Message&gt;[SIMULATED SMS] Ref #...&lt;/Message&gt;&lt;/Response&gt;"]
+  Flush["Restore Signal and Deliver All<br/>(Auto-restores Online state and flushes FIFO)"]
+  Webhook["POST /api/webhooks/twilio-sms<br/>Accepts JSON and application/x-www-form-urlencoded"]
+  Pipeline["7-Stage Triage Pipeline<br/>Persists as SMS channel - Masks sender PII<br/>Withholds unlocated SMS from verified map"]
+  SSE["Real-Time SSE Alert to Control Room Queue"]
+  TwiML["XML-Escaped TwiML Auto-Reply Receipt<br/>SIMULATED SMS Ref ID, Priority and Helplines 112 / 1070 / 108"]
 
   Start --> Input --> LocalParse --> NetCheck
   NetCheck -->|"Offline Outbox Mode"| Outbox --> Flush --> Webhook
@@ -230,24 +230,24 @@ flowchart TD
 sequenceDiagram
   autonumber
   participant Op as Control Room Operator
-  participant UI as CommandChatView (React 19 + localStorage Threads)
-  participant API as POST /api/chat/stream (Express + 30/min Rate Limit)
-  participant Guard as SecurityGuard & Context Builder
-  participant DB as SQLite Live State + Open-Meteo Weather
-  participant Gem as @google/genai ai.chats.create()
+  participant UI as CommandChatView (React 19)
+  participant API as POST /api/chat/stream
+  participant Guard as SecurityGuard and Context Builder
+  participant DB as SQLite State + Open-Meteo
+  participant Gem as Gemini ai.chats.create()
 
   Op->>UI: Select Specialist Role (Triage Advisor / Advisory Drafter / Rapid Field Guide)
-  Op->>UI: Choose Model (gemini-4-hydrogen General or gemini-3.1-flash-lite Fast) & send turn
-  UI->>API: POST { message, history (up to 24 turns), persona, model }
+  Op->>UI: Choose Model (gemini-4-hydrogen General or gemini-3.1-flash-lite Fast) and send turn
+  UI->>API: POST message, history (up to 24 turns), persona, model
   API->>DB: Read active clusters, P0/unverified stats, shelter occupancy, standby units, weather
-  API->>Guard: Scrub PII/XSS in user message + history; assemble role systemInstruction
-  Guard->>Gem: chat.sendMessageStream({ message }) with live operational snapshot
+  API->>Guard: Scrub PII/XSS in user message and history, assemble role systemInstruction
+  Guard->>Gem: chat.sendMessageStream(message) with live operational snapshot
   loop Real-Time Token Stream (SSE)
     Gem-->>API: chunk.text
-    API-->>UI: event: delta { text }
-    UI-->>Op: Incremental safe React rendering (zero innerHTML) + Stop button
+    API-->>UI: SSE event delta (text chunk)
+    UI-->>Op: Incremental safe React rendering (zero innerHTML) with Stop control
   end
-  API-->>UI: event: done { reply, model, pii_masked_count, context_summary }
+  API-->>UI: SSE event done (reply, model, pii_masked_count, context_summary)
   UI->>UI: Persist updated multi-turn thread to localStorage
 ```
 
@@ -264,20 +264,20 @@ erDiagram
     TEXT id PK
     TEXT headline
     TEXT language
-    TEXT location "Nullable — unknown stays null"
+    TEXT location "Nullable - unknown stays null"
     TEXT location_evidence "Verbatim substring proof"
-    REAL lat "Nullable — verified only"
-    REAL lng "Nullable — verified only"
+    REAL lat "Nullable - verified only"
+    REAL lng "Nullable - verified only"
     INTEGER location_verified "0 or 1"
     INTEGER people_count "Nullable"
     TEXT injuries "Nullable"
-    TEXT urgency "Critical | High | Medium | Low"
-    INTEGER priority_score "0-100"
-    REAL confidence "0.0-1.0"
+    TEXT urgency "Critical, High, Medium, Low"
+    INTEGER priority_score "0 to 100"
+    REAL confidence "0.0 to 1.0"
     INTEGER needs_human_verification "0 or 1"
-    TEXT verification_status "needs_verification | confirmed | edited | rejected"
+    TEXT verification_status "needs_verification, confirmed, edited, rejected"
     INTEGER report_count
-    INTEGER plan_approved "0 or 1 (never auto-dispatched)"
+    INTEGER plan_approved "0 or 1 - never auto-dispatched"
     TEXT suggested_resources_json
     TEXT audit_json
     TEXT created_at
@@ -288,7 +288,7 @@ erDiagram
     TEXT id PK
     TEXT cluster_id FK
     TEXT masked_text "PII redacted before write"
-    TEXT source_channel "Web | SMS | Citizen SOS | Voice | Photo | WhatsApp"
+    TEXT source_channel "Web, SMS, Citizen SOS, Voice, Photo, WhatsApp"
     INTEGER pii_redacted_count
     INTEGER injection_detected
     TEXT received_at
@@ -297,7 +297,7 @@ erDiagram
   operator_actions {
     TEXT id PK
     TEXT cluster_id FK
-    TEXT action_type "confirm | edit | reject | approve_plan | revoke_plan"
+    TEXT action_type "confirm, edit, reject, approve_plan, revoke_plan"
     TEXT note
     TEXT created_at
   }
@@ -311,7 +311,7 @@ erDiagram
   public_advisories {
     TEXT id PK
     TEXT target_block
-    TEXT severity "Red Evacuation | Orange Warning | Amber Watch"
+    TEXT severity "Red Evacuation, Orange Warning, Amber Watch"
     TEXT title_en
     TEXT title_hi
     TEXT title_bn
@@ -323,11 +323,11 @@ erDiagram
   relief_resources {
     TEXT id PK
     TEXT name
-    TEXT type "hospital | shelter | supply"
+    TEXT type "hospital, shelter, supply"
     TEXT district
     INTEGER total_capacity
     INTEGER occupied_count
-    TEXT status "Operational | Near Capacity | Full | Standby"
+    TEXT status "Operational, Near Capacity, Full, Standby"
   }
 
   rescue_units {
@@ -336,7 +336,7 @@ erDiagram
     TEXT unit_type
     TEXT home_base
     INTEGER crew_size
-    TEXT status "Standby | Assigned (Approved) | Maintenance"
+    TEXT status "Standby, Assigned Approved, Maintenance"
     TEXT assigned_incident_id
   }
 
