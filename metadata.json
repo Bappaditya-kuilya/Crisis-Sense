@@ -1,0 +1,6 @@
+{
+  "name": "CrisisSense",
+  "description": "AI-powered emergency alert triage and disaster response command platform that turns chaotic multilingual citizen distress messages into ranked, verified action queues.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

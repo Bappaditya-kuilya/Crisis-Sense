@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "OperatorActionLog": {
+      "title": "OperatorActionLog",
+      "description": "Verified operator audit entry for incident verification, resource plan approval, or advisory broadcast.",
+      "type": "object",
+      "properties": {
+        "operatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operatorName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "actionType": {
+          "type": "string",
+          "enum": ["confirm", "edit", "reject", "approve_plan", "revoke_plan", "publish_advisory", "update_resource", "update_unit"]
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["operatorUid", "operatorName", "actionType", "targetId", "summary", "createdAt"]
+    },
+    "PublicAdvisoryDoc": {
+      "title": "PublicAdvisoryDoc",
+      "description": "Multilingual public flood or cyclone evacuation advisory synced across devices.",
+      "type": "object",
+      "properties": {
+        "targetBlock": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["Red Evacuation", "Orange Warning", "Amber Watch"]
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "bodyEn": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "operatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "publishedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetBlock", "severity", "titleEn", "bodyEn", "active", "operatorUid", "publishedBy", "createdAt", "updatedAt"]
+    },
+    "ReliefResourceDoc": {
+      "title": "ReliefResourceDoc",
+      "description": "Live occupancy and status record for a coastal hospital, flood shelter, or supply station.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": ["hospital", "shelter", "supply"]
+        },
+        "totalCapacity": {
+          "type": "number"
+        },
+        "occupiedCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Operational", "Near Capacity", "Full", "Standby"]
+        },
+        "operatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "resourceType", "totalCapacity", "occupiedCount", "status", "operatorUid", "updatedAt"]
+    },
+    "RescueUnitDoc": {
+      "title": "RescueUnitDoc",
+      "description": "Human-approved rescue team readiness status (zero auto-dispatch).",
+      "type": "object",
+      "properties": {
+        "callsign": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Standby", "Assigned (Approved)", "Maintenance"]
+        },
+        "assignedLocation": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "operatorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["callsign", "status", "assignedLocation", "operatorUid", "updatedAt"]
+    },
+    "OperatorPrivateProfile": {
+      "title": "OperatorPrivateProfile",
+      "description": "Owner-only private operator metadata isolated from public collections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted server-managed Shift Commander / Admin role document.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/operatorLogs/{logId}": {
+      "schema": { "$ref": "#/entities/OperatorActionLog" },
+      "description": "Per-operator audit trail of verification, approval, and operational updates."
+    },
+    "/advisories/{advisoryId}": {
+      "schema": { "$ref": "#/entities/PublicAdvisoryDoc" },
+      "description": "Cloud-synced public multilingual flood and evacuation advisories."
+    },
+    "/reliefResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/ReliefResourceDoc" },
+      "description": "Cloud-synced shelter and hospital capacity updates."
+    },
+    "/rescueUnits/{unitId}": {
+      "schema": { "$ref": "#/entities/RescueUnitDoc" },
+      "description": "Cloud-synced human-approved rescue unit readiness."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/OperatorPrivateProfile" },
+      "description": "Split-collection private operator profile isolating PII strictly to owner/admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "RBAC admin registry."
+    }
+  }
+}

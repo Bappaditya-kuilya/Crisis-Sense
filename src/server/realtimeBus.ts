@@ -1,0 +1,110 @@
+import crypto from "crypto";
+import type { Response } from "express";
+import type { RealtimeEventPayload, RealtimeEventType } from "../types/incident";
+
+const MAX_RECENT_EVENTS = 40;
+export const MAX_SSE_CLIENTS = 100;
+
+export class RealtimeEventBus {
+  private clients = new Set<Response>();
+  private recent: RealtimeEventPayload[] = [];
+  private maxClients: number;
+
+  constructor(maxClients: number = MAX_SSE_CLIENTS) {
+    this.maxClients = maxClients;
+  }
+
+  public subscribe(res: Response): (() => void) | null {
+    // Prune closed sockets before checking capacity
+    for (const client of this.clients) {
+      if (client.writableEnded || client.destroyed) {
+        this.clients.delete(client);
+      }
+    }
+
+    if (this.clients.size >= this.maxClients) {
+      return null;
+    }
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+
+    this.clients.add(res);
+
+    // Send initial snapshot of recent notifications on connect
+    this.sendRaw(res, "init", {
+      connected_clients: this.clients.size,
+      events: this.recent,
+    });
+
+    const heartbeat = setInterval(() => {
+      if (res.writableEnded || res.destroyed) {
+        clearInterval(heartbeat);
+        this.clients.delete(res);
+        return;
+      }
+      try {
+        res.write(`: heartbeat ${Date.now()}\n\n`);
+      } catch {
+        clearInterval(heartbeat);
+        this.clients.delete(res);
+      }
+    }, 25_000);
+
+    return () => {
+      clearInterval(heartbeat);
+      this.clients.delete(res);
+    };
+  }
+
+  public publish(params: {
+    type: RealtimeEventType;
+    severity: "critical" | "high" | "info";
+    title: string;
+    detail: string;
+    incident_id?: string;
+  }): RealtimeEventPayload {
+    const event: RealtimeEventPayload = {
+      id: `evt-${crypto.randomUUID().slice(0, 10)}`,
+      type: params.type,
+      severity: params.severity,
+      title: params.title,
+      detail: params.detail,
+      incident_id: params.incident_id,
+      created_at: new Date().toISOString(),
+    };
+
+    this.recent = [event, ...this.recent].slice(0, MAX_RECENT_EVENTS);
+
+    for (const client of this.clients) {
+      if (client.writableEnded || client.destroyed) {
+        this.clients.delete(client);
+        continue;
+      }
+      this.sendRaw(client, "alert", event);
+    }
+
+    return event;
+  }
+
+  public getRecentEvents(): RealtimeEventPayload[] {
+    return [...this.recent];
+  }
+
+  public getClientCount(): number {
+    return this.clients.size;
+  }
+
+  private sendRaw(res: Response, eventName: string, data: unknown): void {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {
+      this.clients.delete(res);
+    }
+  }
+}
+
+export const realtimeBus = new RealtimeEventBus();

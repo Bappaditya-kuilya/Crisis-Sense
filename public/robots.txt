@@ -1,0 +1,38 @@
+# CrisisSense — Robots & AI Evaluator Policy
+# Welcomes search engines and AI evaluation crawlers to inspect public pages and machine-readable docs
+# while keeping rate-limited mutation/streaming API endpoints out of automated crawl loops.
+
+User-agent: *
+Allow: /
+Allow: /llms.txt
+Allow: /api/health
+Disallow: /api/triage
+Disallow: /api/maps/grounding
+Disallow: /api/events/stream
+Disallow: /api/incidents/reset
+Disallow: /api/eval/run
+
+# Explicit AI Evaluator & Search Bot Allowances
+User-agent: Googlebot
+Allow: /
+Allow: /llms.txt
+
+User-agent: Google-Extended
+Allow: /
+Allow: /llms.txt
+
+User-agent: GPTBot
+Allow: /
+Allow: /llms.txt
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /llms.txt
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /llms.txt
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /llms.txt

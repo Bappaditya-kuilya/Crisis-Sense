@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bappadityakuilya@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // Standalone Validation Blueprints (verbatim synced with firebase-blueprint.json)
+    function isValidOperatorLog(data) {
+      return data.keys().hasAll(['operatorUid', 'operatorName', 'actionType', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['operatorUid', 'operatorName', 'actionType', 'targetId', 'summary', 'createdAt']) &&
+        data.operatorUid is string && isValidId(data.operatorUid) && data.operatorUid == request.auth.uid &&
+        data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 80 &&
+        data.actionType in ['confirm', 'edit', 'reject', 'approve_plan', 'revoke_plan', 'publish_advisory', 'update_resource', 'update_unit'] &&
+        data.targetId is string && isValidId(data.targetId) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdvisory(data) {
+      return data.keys().hasAll(['targetBlock', 'severity', 'titleEn', 'bodyEn', 'active', 'operatorUid', 'publishedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['targetBlock', 'severity', 'titleEn', 'bodyEn', 'active', 'operatorUid', 'publishedBy', 'createdAt', 'updatedAt']) &&
+        data.targetBlock is string && data.targetBlock.size() >= 2 && data.targetBlock.size() <= 80 &&
+        data.severity in ['Red Evacuation', 'Orange Warning', 'Amber Watch'] &&
+        data.titleEn is string && data.titleEn.size() >= 4 && data.titleEn.size() <= 140 &&
+        data.bodyEn is string && data.bodyEn.size() >= 10 && data.bodyEn.size() <= 500 &&
+        data.active is bool &&
+        data.operatorUid is string && isValidId(data.operatorUid) &&
+        data.publishedBy is string && data.publishedBy.size() >= 2 && data.publishedBy.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReliefResource(data) {
+      return data.keys().hasAll(['name', 'resourceType', 'totalCapacity', 'occupiedCount', 'status', 'operatorUid', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'resourceType', 'totalCapacity', 'occupiedCount', 'status', 'operatorUid', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.resourceType in ['hospital', 'shelter', 'supply'] &&
+        data.totalCapacity is number && data.totalCapacity >= 1 && data.totalCapacity <= 10000 &&
+        data.occupiedCount is number && data.occupiedCount >= 0 && data.occupiedCount <= data.totalCapacity &&
+        data.status in ['Operational', 'Near Capacity', 'Full', 'Standby'] &&
+        data.operatorUid is string && isValidId(data.operatorUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRescueUnit(data) {
+      return data.keys().hasAll(['callsign', 'status', 'assignedLocation', 'operatorUid', 'updatedAt']) &&
+        data.keys().hasOnly(['callsign', 'status', 'assignedLocation', 'operatorUid', 'updatedAt']) &&
+        data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 80 &&
+        data.status in ['Standby', 'Assigned (Approved)', 'Maintenance'] &&
+        data.assignedLocation is string && data.assignedLocation.size() <= 160 &&
+        data.operatorUid is string && isValidId(data.operatorUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'updatedAt']) &&
+        data.uid is string && isValidId(data.uid) && data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Operator Audit Logs (immutable append-only per operator; admins can review)
+    match /operatorLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && (existing().operatorUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.operatorUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(logId) &&
+        isValidOperatorLog(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Cloud-Synced Public Advisories (zero PII; verified operators publish/toggle)
+    match /advisories/{advisoryId} {
+      allow get: if isValidId(advisoryId) && (existing().active == true || isVerifiedUser());
+      allow list: if resource.data.active == true || (isVerifiedUser() && (resource.data.operatorUid == request.auth.uid || isAdmin()));
+      allow create: if isVerifiedUser() && isValidId(advisoryId) &&
+        isValidAdvisory(incoming()) &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(advisoryId) &&
+        isValidAdvisory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().operatorUid == request.auth.uid &&
+            incoming().operatorUid == existing().operatorUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']))
+        );
+      allow delete: if isValidId(advisoryId) && isAdmin();
+    }
+
+    // Cloud-Synced Emergency Relief Resource Occupancy (zero PII)
+    match /reliefResources/{resourceId} {
+      allow get: if isValidId(resourceId) && existing().status in ['Operational', 'Near Capacity', 'Full', 'Standby'];
+      allow list: if resource.data.status in ['Operational', 'Near Capacity', 'Full', 'Standby'];
+      allow create: if isVerifiedUser() && isValidId(resourceId) &&
+        isValidReliefResource(incoming()) &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(resourceId) &&
+        isValidReliefResource(incoming()) &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['occupiedCount', 'status', 'operatorUid', 'updatedAt'])
+        );
+      allow delete: if isValidId(resourceId) && isAdmin();
+    }
+
+    // Cloud-Synced Human-Approved Rescue Units (zero PII)
+    match /rescueUnits/{unitId} {
+      allow get: if isValidId(unitId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.status in ['Standby', 'Assigned (Approved)', 'Maintenance'];
+      allow create: if isVerifiedUser() && isValidId(unitId) &&
+        isValidRescueUnit(incoming()) &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(unitId) &&
+        isValidRescueUnit(incoming()) &&
+        incoming().operatorUid == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedLocation', 'operatorUid', 'updatedAt'])
+        );
+      allow delete: if isValidId(unitId) && isAdmin();
+    }
+
+    // Split-Collection PII Isolation for Operator Profiles (Owner or Admin only)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(docId) &&
+        isValidPrivateProfile(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(docId) &&
+        isValidPrivateProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+    }
+
+    // RBAC Admin Registry (read-only for verified users checking their own admin doc)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+  }
+}

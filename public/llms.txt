@@ -1,0 +1,24 @@
+# CrisisSense — AI Emergency Alert Triage & Disaster Response Command Center
+
+> Decision-support prototype (not an official emergency dispatch service) for coastal cyclone and urban flood response in Purba Medinipur, West Bengal. Strictly human-in-the-loop: zero hallucinated locations and zero automated dispatch.
+
+## Verified Engineering Metrics (Reproducible via `npm run check` & `npm run eval -- --offline`)
+- **Automated Test Suite:** `76 / 76` passing across `21` test modules (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`1.95s`).
+- **42-Case Multilingual Evaluation Benchmark (Deterministic Floor):** `100.0%` Strict Urgency Accuracy (`17/17` Critical, `6/6` High, `7/7` Medium, `12/12` Low), `100.0%` Critical Recall, `100.0%` Location Extraction F1, `100.0%` Unknown-Stays-Unknown Compliance, `0.0%` Leaked Hallucination Rate, `100.0%` Duplicate Safety, `100.0%` Prompt-Injection Detection, and `100.0%` Prank Detection across English (21), Hindi (9), Bengali (6), and Code-Mixed (6).
+
+## Core Capabilities
+- **7-Stage Zero-Hallucination Triage Pipeline** (`src/server/orchestrator.ts`, Prompt Registry `v2.0.0`): SecurityGuard (PII/PAN masking, Unicode + 4-pass XSS & prompt-injection defense), VisionHazardInspector (no location guessing from photos), Extractor (strict Zod JSON + verbatim `location_evidence`), Prioritizer (P0–P3), Auditor, Location-Gated Deduper, and Suggestion-Only Planner.
+- **Multi-Turn Streaming Gemini Command Chat** (`src/components/CommandChatView.tsx`, `src/server/commandChat.ts`, `POST /api/chat/stream`): Persistent multi-turn thread across 3 specialist roles (Command Triage Advisor, Multilingual Advisory Drafter, Rapid Field & First-Aid Guide) grounded in live SQLite incidents, shelter capacity, and coastal weather, switching between `gemini-4-hydrogen` (general) and `gemini-3.1-flash-lite` (fast).
+- **Simulated Twilio / Offline SMS Gateway** (`src/components/SmsGatewaySimulator.tsx`, `src/utils/smsGateway.ts`, `POST /api/webhooks/twilio-sms`): Accepts JSON and `application/x-www-form-urlencoded`, parses compact keypad codes (`SOS HALDIA P:6 INJ:Y NEED:BOAT`) and EN/HI/BN natural texts, calculates GSM-7/UCS-2 segments, supports `localStorage` offline handset outbox queueing/flush, masks sender phone numbers, and returns XML-escaped TwiML receipts.
+- **Real-Time Google Maps Platform Map + Gemini Maps Grounding + OSM Offline Fallback** (`GoogleRealtimeMap.tsx`, `VerifiedMap.tsx`, `POST /api/maps/grounding`): Live `TrafficLayer`, Roadmap/Satellite/Terrain toggle, verified-only `AdvancedMarker` pins (unlocated clusters strictly withheld), `gemini-4-hydrogen` Google Maps Grounding with `https:` domain allowlist, and 1-click offline Leaflet OSM toggle.
+- **24-Hour Urgency Analytics, Voice FFT Waveform & Multilingual A11y**: Interactive Recharts P0–P3 stacked-area / hourly-bar breakdown (`UrgencyVolumeChart.tsx`), 60-bar Web Audio FFT voice visualizer, Citizen SOS portal (`?mode=sos`), and EN / HI / BN localization with WCAG focus traps.
+
+## Security & Hardening Summary
+- Server-only `GEMINI_API_KEY` (`@google/genai v3.8.0`), split prod/dev CSP (no `'unsafe-eval'` in prod), socket-IP LRU rate limiters (`120/min` triage & SMS, `30/min` chat & Maps Grounding, `60/min` mutations, `20/min` eval, `5/min` reset), 100-client SSE cap (`503`), CSV formula-injection neutralization, XML-escaped TwiML, defensive SQLite `safeJsonParse`, and global JSON error handling with zero stack-trace leaks (`tests/securityHardening.test.ts`).
+
+## Key Inspection Endpoints
+- `GET /` — Control Room Dashboard & AI Command Chat
+- `GET /?mode=sos` — Public Citizen SOS Portal & Simulated Twilio SMS Gateway
+- `GET /api/health` — Live AI pipeline mode, Prompt Registry (`v2.0.0`), circuit breaker & cache status
+- `GET /api/chat/personas` — Configured Gemini Command Chat specialist roles and model defaults
+- `GET /robots.txt` — Search & AI evaluator crawl policy

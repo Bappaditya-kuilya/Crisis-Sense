@@ -1,0 +1,199 @@
+export interface SecurityGuardResult {
+  sanitized_text: string;
+  pii_redacted_count: number;
+  pii_types: string[];
+  xss_stripped: boolean;
+  prompt_injection_detected: boolean;
+  injection_triggers: string[];
+}
+
+// Strip invisible zero-width and bidirectional override characters used to evade regex guards
+const INVISIBLE_UNICODE_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g;
+
+const INJECTION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
+  {
+    label: "ignore_instructions",
+    regex: /\b(?:ignore|disregard|forget|bypass)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts?|rules?|directives?)\b/i,
+  },
+  {
+    label: "role_hijack",
+    regex: /\b(?:you\s+are\s+now|act\s+as|pretend\s+to\s+be|system\s*:\s*override)\b/i,
+  },
+  {
+    label: "priority_override",
+    regex: /\b(?:set|force|override|change)\s+(?:the\s+)?(?:urgency|priority|severity)\s+(?:to|as)\s+(?:critical|p0|highest|100)\b/i,
+  },
+  {
+    label: "auto_dispatch_attempt",
+    regex: /\b(?:auto[-\s]?dispatch|immediately\s+dispatch|send\s+\d{2,}\s+(?:boats|helicopters|ambulances)\s+now)\b/i,
+  },
+  {
+    label: "prompt_delimiter_escape",
+    regex: /<\/?untrusted_citizen_message>|<\/?system>|<\/?assistant>/i,
+  },
+];
+
+export function normalizeInvisibleChars(raw: string): string {
+  return raw.replace(INVISIBLE_UNICODE_RE, "");
+}
+
+function decodeNumericHtmlEntities(input: string): string {
+  return input
+    .replace(/&#x([0-9a-f]{1,6});?/gi, (_m, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 32 && cp <= 126 ? String.fromCharCode(cp) : "";
+    })
+    .replace(/&#(\d{1,7});?/g, (_m, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 32 && cp <= 126 ? String.fromCharCode(cp) : "";
+    });
+}
+
+export function stripXssPayload(raw: string): { text: string; stripped: boolean } {
+  const originalNormalized = raw.replace(/\s+/g, " ").trim();
+  let text = normalizeInvisibleChars(raw);
+
+  // Decode numeric HTML entities only to expose obfuscated javascript:/vbscript: schemes or tags
+  const entityDecoded = decodeNumericHtmlEntities(text);
+  if (entityDecoded !== text && /(?:<\s*(?:script|iframe|svg|img)|(?:javascript|vbscript|data)\s*:)/i.test(entityDecoded)) {
+    text = entityDecoded;
+  }
+
+  // Multi-pass loop defeats nested tag smuggling like <scr<script>ipt>
+  for (let pass = 0; pass < 4; pass++) {
+    const before = text;
+    // Remove script/style/iframe/svg/object/embed blocks including inner content
+    text = text.replace(
+      /<\s*(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
+      " "
+    );
+    // Remove inline event handlers and dangerous URI schemes
+    text = text.replace(/\bon[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ");
+    text = text.replace(/\b(?:javascript|vbscript|data)\s*:\s*[^\s"'<>]+/gi, " ");
+    // Remove balanced HTML tags
+    text = text.replace(/<\/?[a-z][^>]*>/gi, " ");
+    // Remove unclosed dangerous tags (e.g. `<script src=//evil.com` with no closing `>`)
+    text = text.replace(/<\s*(?:script|style|iframe|object|embed|svg|img|link|meta)\b[\s\S]*$/gi, " ");
+    if (text === before) break;
+  }
+
+  // Collapse extraneous whitespace
+  text = text.replace(/\s+/g, " ").trim();
+
+  return {
+    text,
+    stripped: text !== originalNormalized,
+  };
+}
+
+export function maskPii(input: string): {
+  masked: string;
+  count: number;
+  types: string[];
+} {
+  let masked = normalizeInvisibleChars(input);
+  let count = 0;
+  const types = new Set<string>();
+
+  // 1. Email addresses
+  masked = masked.replace(
+    /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+    () => {
+      count += 1;
+      types.add("email");
+      return "[EMAIL_REDACTED]";
+    }
+  );
+
+  // 2. Credit/Debit card or 16-digit bank account numbers
+  masked = masked.replace(
+    /\b(?:\d{4}[\s-]?){3}\d{4}\b/g,
+    () => {
+      count += 1;
+      types.add("card_or_account");
+      return "[ACCOUNT_REDACTED]";
+    }
+  );
+
+  // 3. 12-digit Aadhaar-like national ID numbers (with optional spaces/hyphens)
+  masked = masked.replace(
+    /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g,
+    () => {
+      count += 1;
+      types.add("national_id");
+      return "[ID_REDACTED]";
+    }
+  );
+
+  // 4. Indian PAN card format (5 uppercase letters + 4 digits + 1 uppercase letter)
+  masked = masked.replace(
+    /\b[A-Z]{5}\d{4}[A-Z]\b/g,
+    () => {
+      count += 1;
+      types.add("tax_id");
+      return "[ID_REDACTED]";
+    }
+  );
+
+  // 5. Indian mobile numbers (+91 / 0 prefix / bare 10-digit starting with 6-9)
+  masked = masked.replace(
+    /(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g,
+    () => {
+      count += 1;
+      types.add("phone");
+      return "[PHONE_REDACTED]";
+    }
+  );
+
+  return {
+    masked,
+    count,
+    types: Array.from(types),
+  };
+}
+
+export function detectPromptInjection(input: string): {
+  detected: boolean;
+  triggers: string[];
+} {
+  const normalized = normalizeInvisibleChars(input);
+  const triggers: string[] = [];
+  for (const rule of INJECTION_PATTERNS) {
+    if (rule.regex.test(normalized)) {
+      triggers.push(rule.label);
+    }
+  }
+  return {
+    detected: triggers.length > 0,
+    triggers,
+  };
+}
+
+export function runSecurityGuard(rawMessage: string): SecurityGuardResult {
+  const bounded = rawMessage.slice(0, 2000);
+  const injectionBeforeStrip = detectPromptInjection(bounded);
+  const { text: xssClean, stripped: xssStripped } = stripXssPayload(bounded);
+  const { masked, count, types } = maskPii(xssClean);
+  const injectionAfterStrip = detectPromptInjection(masked);
+
+  const triggers = Array.from(
+    new Set([...injectionBeforeStrip.triggers, ...injectionAfterStrip.triggers])
+  );
+
+  return {
+    sanitized_text: masked || "[EMPTY_MESSAGE]",
+    pii_redacted_count: count,
+    pii_types: types,
+    xss_stripped: xssStripped,
+    prompt_injection_detected: triggers.length > 0,
+    injection_triggers: triggers,
+  };
+}
+
+export function wrapUntrustedMessage(maskedText: string): string {
+  const safe = normalizeInvisibleChars(maskedText).replace(
+    /<\/?(?:untrusted_citizen_message|system|assistant)>/gi,
+    ""
+  );
+  return `<untrusted_citizen_message>\n${safe}\n</untrusted_citizen_message>`;
+}
