@@ -131,13 +131,21 @@ function ReliefCorridorPolylines({
   const polylinesRef = useRef<google.maps.Polyline[]>([]);
 
   const routeKey = routedCluster
-    ? `${routedCluster.id}:${routeLegs.map((l) => l.resource.id).join(",")}`
+    ? `${routedCluster.id}:${routedCluster.lat},${routedCluster.lng}:${routeLegs
+        .map((l) => `${l.resource.id}@${l.resource.lat},${l.resource.lng}`)
+        .join(";")}`
     : "";
+
+  // Read the latest route inside the effect while keeping the primitive key as the
+  // sole trigger — re-creating overlays on every parent render is expensive.
+  const latestRouteRef = useRef({ routedCluster, routeLegs });
+  latestRouteRef.current = { routedCluster, routeLegs };
 
   useEffect(() => {
     polylinesRef.current.forEach((line) => line.setMap(null));
     polylinesRef.current = [];
 
+    const { routedCluster, routeLegs } = latestRouteRef.current;
     if (!map || !mapsLib || !routedCluster || routedCluster.lat === null || routedCluster.lng === null) {
       return;
     }
@@ -206,21 +214,25 @@ function CameraSyncController({
   const lastRecenterRef = useRef(recenterSignal);
   const lastZoomSeqRef = useRef(zoomDeltaSignal.seq);
 
+  const focusedId = focusedCluster?.id ?? null;
+  const focusedLat = focusedCluster?.lat ?? null;
+  const focusedLng = focusedCluster?.lng ?? null;
+
   useEffect(() => {
-    if (!map || !focusedCluster || focusedCluster.lat === null || focusedCluster.lng === null) {
-      if (!focusedCluster) lastFocusedIdRef.current = null;
+    if (!map || focusedId === null || focusedLat === null || focusedLng === null) {
+      if (focusedId === null) lastFocusedIdRef.current = null;
       return;
     }
-    if (lastFocusedIdRef.current === focusedCluster.id) return;
-    lastFocusedIdRef.current = focusedCluster.id;
+    if (lastFocusedIdRef.current === focusedId) return;
+    lastFocusedIdRef.current = focusedId;
 
-    map.panTo({ lat: focusedCluster.lat, lng: focusedCluster.lng });
+    map.panTo({ lat: focusedLat, lng: focusedLng });
     const currentZoom = map.getZoom() ?? 9;
     const targetZoom = compact ? Math.max(currentZoom, 11) : Math.max(currentZoom, 12);
     if (targetZoom !== currentZoom) {
       map.setZoom(targetZoom);
     }
-  }, [map, focusedCluster?.id, compact]);
+  }, [map, focusedId, focusedLat, focusedLng, compact]);
 
   useEffect(() => {
     if (!map || recenterSignal === lastRecenterRef.current) return;

@@ -99,7 +99,6 @@ async function runWithPlaywrightApi(baseUrl, axeSource) {
         }
         await page.addScriptTag({ content: axeSource });
         const report = await page.evaluate(async (tags) => {
-          // eslint-disable-next-line no-undef
           return await window.axe.run(document, {
             runOnly: { type: "tag", values: tags },
           });

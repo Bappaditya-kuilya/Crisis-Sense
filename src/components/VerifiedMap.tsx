@@ -418,15 +418,17 @@ function OsmLeafletVerifiedMap({
 
     const handleZoomUpdate = () => setCurrentZoom(map.getZoom());
     const handleMapCanvasClick = () => setFocusedClusterId(null);
+    const arrivalTimers = arrivalTimersRef.current;
+    const incidentMarkers = incidentMarkersRef.current;
     map.on("zoomend", handleZoomUpdate);
     map.on("click", handleMapCanvasClick);
 
     return () => {
       map.off("zoomend", handleZoomUpdate);
       map.off("click", handleMapCanvasClick);
-      arrivalTimersRef.current.forEach((timer) => clearTimeout(timer));
-      arrivalTimersRef.current.clear();
-      incidentMarkersRef.current.clear();
+      arrivalTimers.forEach((timer) => clearTimeout(timer));
+      arrivalTimers.clear();
+      incidentMarkers.clear();
       knownIdsRef.current.clear();
       initializedRef.current = false;
       setMarkerPortals([]);
