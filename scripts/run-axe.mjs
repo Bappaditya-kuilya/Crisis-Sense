@@ -58,12 +58,16 @@ async function runWithPlaywrightApi(baseUrl, axeSource) {
   const browser = await pw.chromium.launch({ headless: true });
   const results = [];
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      bypassCSP: true,
+    });
     const page = await context.newPage();
 
     for (const route of ROUTES_TO_AUDIT) {
-      await page.goto(`${baseUrl}${route.path}`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(700);
+      await page.goto(`${baseUrl}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.waitForSelector("main", { timeout: 15000 });
+      await page.waitForTimeout(1000);
       await page.addScriptTag({ content: axeSource });
       const report = await page.evaluate(async (tags) => {
         // eslint-disable-next-line no-undef
@@ -155,6 +159,7 @@ async function main() {
   if (!baseUrl) {
     const port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
+    let stderrBuf = "";
     serverProc = spawn(process.execPath, ["server.ts"], {
       env: {
         ...process.env,
@@ -164,7 +169,16 @@ async function main() {
       },
       stdio: "pipe",
     });
-    await waitForHealth(baseUrl);
+    serverProc.stderr?.on("data", (chunk) => {
+      stderrBuf += String(chunk);
+    });
+    try {
+      await waitForHealth(baseUrl);
+    } catch (err) {
+      throw new Error(
+        `${err instanceof Error ? err.message : String(err)}${stderrBuf ? `\nServer stderr:\n${stderrBuf}` : ""}`
+      );
+    }
   }
 
   try {

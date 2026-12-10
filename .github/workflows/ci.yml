@@ -51,6 +51,6 @@ jobs:
 
       - name: Run WCAG 2.1 A/AA axe-core accessibility audit
         run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund playwright
+          ./node_modules/.bin/playwright install --with-deps chromium
           npm run test:a11y
