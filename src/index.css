@@ -70,6 +70,9 @@
 
 .crisissense-map .leaflet-control-attribution a {
   color: #cbd5e1 !important;
+  /* Distinguish the link from surrounding attribution text by more than color
+     alone (WCAG 1.4.1 Use of Color / axe link-in-text-block). */
+  text-decoration: underline !important;
 }
 
 @keyframes p0RadarPulse {
