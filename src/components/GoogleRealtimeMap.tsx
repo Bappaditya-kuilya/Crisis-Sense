@@ -129,7 +129,13 @@ function ReliefCorridorPolylines({
     polylinesRef.current = [];
 
     const { routedCluster, routeLegs } = latestRouteRef.current;
-    if (!map || !mapsLib || !routedCluster || routedCluster.lat === null || routedCluster.lng === null) {
+    if (
+      !map ||
+      !mapsLib ||
+      !routedCluster ||
+      routedCluster.lat === null ||
+      routedCluster.lng === null
+    ) {
       return;
     }
 
@@ -279,28 +285,28 @@ export function GoogleRealtimeMap({
 
   const liveResources = useMemo(
     () => (resources && resources.length > 0 ? resources : toFallbackLiveResources()),
-    [resources]
+    [resources],
   );
 
   // Strictly human-verified locations ONLY (Non-Negotiable PRD zero-hallucination map gate)
   const verifiedClusters = useMemo(
     () => clusters.filter((c) => isMapEligibleIncident(c)),
-    [clusters]
+    [clusters],
   );
 
   const focusedCluster = useMemo(
     () => verifiedClusters.find((c) => c.id === focusedClusterId) ?? null,
-    [verifiedClusters, focusedClusterId]
+    [verifiedClusters, focusedClusterId],
   );
 
   const routedCluster = useMemo(
     () => verifiedClusters.find((c) => c.id === routedClusterId) ?? null,
-    [verifiedClusters, routedClusterId]
+    [verifiedClusters, routedClusterId],
   );
 
   const activeReliefInfo = useMemo(
     () => liveResources.find((r) => r.id === activeReliefInfoId) ?? null,
-    [liveResources, activeReliefInfoId]
+    [liveResources, activeReliefInfoId],
   );
 
   const routeLegs = useMemo(() => {
@@ -310,7 +316,7 @@ export function GoogleRealtimeMap({
 
   const highlightedResourceIds = useMemo(
     () => new Set(routeLegs.map((leg) => leg.resource.id)),
-    [routeLegs]
+    [routeLegs],
   );
 
   const groundingAnchor = useMemo(() => {
@@ -321,7 +327,8 @@ export function GoogleRealtimeMap({
         label: focusedCluster.location ?? "Selected Verified Incident",
       };
     }
-    const topCritical = verifiedClusters.find((c) => c.urgency === "Critical") ?? verifiedClusters[0];
+    const topCritical =
+      verifiedClusters.find((c) => c.urgency === "Critical") ?? verifiedClusters[0];
     if (topCritical && topCritical.lat !== null && topCritical.lng !== null) {
       return {
         lat: topCritical.lat,
@@ -337,10 +344,7 @@ export function GoogleRealtimeMap({
   }, [focusedCluster, verifiedClusters]);
 
   const runMapsGroundingQuery = useCallback(
-    async (
-      query: string,
-      focus: "hospitals" | "shelters" | "evacuation_routes" | "custom"
-    ) => {
+    async (query: string, focus: "hospitals" | "shelters" | "evacuation_routes" | "custom") => {
       const trimmed = query.trim();
       if (trimmed.length < 3) return;
       setGroundingOpen(true);
@@ -357,13 +361,13 @@ export function GoogleRealtimeMap({
         setGroundingResult(res);
       } catch (err) {
         setGroundingError(
-          err instanceof Error ? err.message : "Could not reach Google Maps Grounding."
+          err instanceof Error ? err.message : "Could not reach Google Maps Grounding.",
         );
       } finally {
         setGroundingLoading(false);
       }
     },
-    [groundingAnchor.lat, groundingAnchor.lng, groundingAnchor.label]
+    [groundingAnchor.lat, groundingAnchor.lng, groundingAnchor.label],
   );
 
   const handleQuickRouteTopIncident = () => {
@@ -420,11 +424,7 @@ export function GoogleRealtimeMap({
               {/* Strictly Verified Incident AdvancedMarkers */}
               {verifiedClusters.map((cluster, index) => {
                 const isSelected = focusedClusterId === cluster.id;
-                const zIndex = isSelected
-                  ? 900
-                  : cluster.urgency === "Critical"
-                    ? 400
-                    : 300;
+                const zIndex = isSelected ? 900 : cluster.urgency === "Critical" ? 400 : 300;
                 return (
                   <AdvancedMarker
                     key={cluster.id}
@@ -496,7 +496,7 @@ export function GoogleRealtimeMap({
                         onClick={() =>
                           void runMapsGroundingQuery(
                             `Nearest operational emergency hospitals and flood shelters near ${focusedCluster.location}`,
-                            "hospitals"
+                            "hospitals",
                           )
                         }
                         className="rounded-md bg-sky-600 text-white px-2.5 py-1 text-[11px] font-semibold hover:bg-sky-500 cursor-pointer"
@@ -535,16 +535,45 @@ export function GoogleRealtimeMap({
                         }}
                       >
                         {resource.type === "hospital" ? (
-                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                            <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 14 14"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M7 2.5v9M2.5 7h9"
+                              stroke="currentColor"
+                              strokeWidth="2.4"
+                              strokeLinecap="round"
+                            />
                           </svg>
                         ) : resource.type === "shelter" ? (
-                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                            <path d="M2 6.8L7 2.5l5 4.3V11.8H8.6V8.6H5.4v3.2H2V6.8z" fill="currentColor" />
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 14 14"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M2 6.8L7 2.5l5 4.3V11.8H8.6V8.6H5.4v3.2H2V6.8z"
+                              fill="currentColor"
+                            />
                           </svg>
                         ) : (
-                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                            <path d="M7 2C7 2 3.2 6.4 3.2 8.9a3.8 3.8 0 007.6 0C10.8 6.4 7 2 7 2z" fill="currentColor" />
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 14 14"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M7 2C7 2 3.2 6.4 3.2 8.9a3.8 3.8 0 007.6 0C10.8 6.4 7 2 7 2z"
+                              fill="currentColor"
+                            />
                           </svg>
                         )}
                       </div>
@@ -570,11 +599,14 @@ export function GoogleRealtimeMap({
                       {activeReliefInfo.name}
                     </div>
                     <div className="text-[11px] font-semibold text-teal-700 mt-1 tabular-nums">
-                      {Math.max(0, activeReliefInfo.total_capacity - activeReliefInfo.occupied_count)}{" "}
+                      {Math.max(
+                        0,
+                        activeReliefInfo.total_capacity - activeReliefInfo.occupied_count,
+                      )}{" "}
                       open / {activeReliefInfo.total_capacity} total (
                       {computeOccupancyPct(
                         activeReliefInfo.occupied_count,
-                        activeReliefInfo.total_capacity
+                        activeReliefInfo.total_capacity,
                       )}
                       % occupied)
                     </div>
@@ -594,7 +626,9 @@ export function GoogleRealtimeMap({
             <div className="flex items-center gap-1.5 rounded-xl bg-[#111827]/90 backdrop-blur-md px-2.5 py-1 text-[11.5px] font-medium text-white border border-white/10">
               <MapPin className="w-3.5 h-3.5 text-[#E54D3D] shrink-0" aria-hidden="true" />
               <span className="truncate">{t.liveMap}</span>
-              <span className="text-slate-400" aria-hidden="true">·</span>
+              <span className="text-slate-400" aria-hidden="true">
+                ·
+              </span>
               <span className="font-mono text-[10.5px] text-emerald-300 tabular-nums whitespace-nowrap">
                 {verifiedClusters.length} verified
               </span>
@@ -969,7 +1003,9 @@ export function GoogleRealtimeMap({
       {/* Explicit Verified-Only Map Gate Strip */}
       <div className="relative z-10 bg-[#121720] px-3.5 py-2 flex items-center justify-between gap-2 text-[11.5px] text-slate-300 border-t border-white/10">
         <span className="truncate">
-          <strong className="text-white font-semibold tabular-nums">{verifiedClusters.length}</strong>{" "}
+          <strong className="text-white font-semibold tabular-nums">
+            {verifiedClusters.length}
+          </strong>{" "}
           {t.verifiedLocationsNotice}
         </span>
         <span className="flex items-center gap-1 text-amber-300 whitespace-nowrap shrink-0 font-mono text-[11px] tabular-nums">

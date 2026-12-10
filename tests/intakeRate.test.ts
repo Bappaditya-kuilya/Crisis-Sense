@@ -25,7 +25,7 @@ test("produces exactly 24 hourly buckets and counts total + per-urgency events a
       // Invalid timestamp (excluded safely)
       { received_at: "not-a-date", urgency: "High" },
     ],
-    nowMs
+    nowMs,
   );
 
   assert.equal(summary.points.length, 24);

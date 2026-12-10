@@ -40,7 +40,7 @@ test("Auditor numeric grounding: water depth is never counted as headcount", () 
     assert.equal(
       extractGroundedPeopleCount(msg),
       null,
-      `Water depth must not be parsed as headcount for: ${msg}`
+      `Water depth must not be parsed as headcount for: ${msg}`,
     );
 
     // Simulate an LLM mistakenly putting depth (5) into people_count
@@ -68,7 +68,7 @@ test("Auditor numeric grounding: gate, ward, sector, block, and highway numbers 
     assert.equal(
       extractGroundedPeopleCount(msg),
       null,
-      `Infrastructure number must not be parsed as headcount for: ${msg}`
+      `Infrastructure number must not be parsed as headcount for: ${msg}`,
     );
 
     const audited = runAuditor({
@@ -93,7 +93,7 @@ test("Auditor numeric grounding: clock times and durations are never counted as 
     assert.equal(
       extractGroundedPeopleCount(msg),
       null,
-      `Clock time/duration must not be parsed as headcount for: ${msg}`
+      `Clock time/duration must not be parsed as headcount for: ${msg}`,
     );
 
     const audited = runAuditor({
@@ -116,7 +116,8 @@ test("Auditor numeric grounding: headcount ranges always use the upper bound", (
 
   // If LLM returns lower bound (4) for "4-6 people", Auditor upgrades to conservative upper bound (6)
   const audited = runAuditor({
-    maskedMessage: "4-6 people trapped on rooftop near Haldia Gate 2, water 5 ft deep since 3:30 am.",
+    maskedMessage:
+      "4-6 people trapped on rooftop near Haldia Gate 2, water 5 ft deep since 3:30 am.",
     extracted: makeExtracted({ people_count: 4 }),
     prioritized: basePrio,
     promptInjectionDetected: false,

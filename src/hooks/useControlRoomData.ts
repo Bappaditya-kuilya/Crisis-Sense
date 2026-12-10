@@ -97,7 +97,7 @@ export function useControlRoomData(params: {
         return null;
       }
     },
-    [onError]
+    [onError],
   );
 
   const refreshIncidents = useCallback(
@@ -107,7 +107,7 @@ export function useControlRoomData(params: {
       setClusters(data.clusters);
       setStats(data.counts);
     },
-    [runAction]
+    [runAction],
   );
 
   const refreshIntakeRate = useCallback(() => {
@@ -166,7 +166,9 @@ export function useControlRoomData(params: {
         ["rescue units", unitsList],
         ["coastal weather", wx],
       ] as const;
-      const failed = labels.filter(([, result]) => result.status === "rejected").map(([label]) => label);
+      const failed = labels
+        .filter(([, result]) => result.status === "rejected")
+        .map(([label]) => label);
       if (failed.length > 0) {
         onError(`Could not load ${failed.join(", ")}. Showing available data only.`);
       }
@@ -211,18 +213,18 @@ export function useControlRoomData(params: {
           force_fallback: forceFallback,
           image_data_url: input.image_data_url,
           image_label: input.image_label,
-        })
+        }),
       );
       if (!res) return null;
       setStats(res.stats);
       if (res.intake_rate) setIntakeRate(res.intake_rate);
       onAnnounce(
-        `Triaged ${res.processed.length} report(s). Queue now has ${res.stats.critical} critical and ${res.stats.needs_verification} awaiting verification.`
+        `Triaged ${res.processed.length} report(s). Queue now has ${res.stats.critical} critical and ${res.stats.needs_verification} awaiting verification.`,
       );
       await refreshIncidents(true);
       return res.processed[0] ?? null;
     },
-    [forceFallback, onAnnounce, refreshIncidents, runAction]
+    [forceFallback, onAnnounce, refreshIncidents, runAction],
   );
 
   const verifyIncident = useCallback(
@@ -242,7 +244,7 @@ export function useControlRoomData(params: {
       if (!res) return;
       setStats(res.stats);
       onAnnounce(
-        `Incident ${res.cluster.location ?? "unlocated"} marked as ${res.cluster.verification_status}.`
+        `Incident ${res.cluster.location ?? "unlocated"} marked as ${res.cluster.verification_status}.`,
       );
       await refreshIncidents(true);
       cloudSync.logActionToCloud({
@@ -251,7 +253,7 @@ export function useControlRoomData(params: {
         summary: `${input.action.toUpperCase()} incident ${res.cluster.location ?? "unlocated"} (${res.cluster.urgency})`,
       });
     },
-    [cloudSync, onAnnounce, refreshIncidents, runAction]
+    [cloudSync, onAnnounce, refreshIncidents, runAction],
   );
 
   const approvePlan = useCallback(
@@ -260,7 +262,7 @@ export function useControlRoomData(params: {
       if (!res) return;
       setStats(res.stats);
       onAnnounce(
-        `Resource plan ${approved ? "approved" : "revoked"} for ${res.cluster.location ?? "incident"}.`
+        `Resource plan ${approved ? "approved" : "revoked"} for ${res.cluster.location ?? "incident"}.`,
       );
       await refreshIncidents(true);
       cloudSync.logActionToCloud({
@@ -269,7 +271,7 @@ export function useControlRoomData(params: {
         summary: `${approved ? "Approved" : "Revoked"} suggested resource plan for ${res.cluster.location ?? id}`,
       });
     },
-    [cloudSync, onAnnounce, refreshIncidents, runAction]
+    [cloudSync, onAnnounce, refreshIncidents, runAction],
   );
 
   const publishAdvisory = useCallback(
@@ -294,7 +296,7 @@ export function useControlRoomData(params: {
         summary: `Published ${res.advisory.severity} for ${res.advisory.target_block}`,
       });
     },
-    [cloudSync, runAction]
+    [cloudSync, runAction],
   );
 
   const toggleAdvisory = useCallback(
@@ -304,7 +306,7 @@ export function useControlRoomData(params: {
       setAdvisories(res.advisories);
       cloudSync.syncAdvisoryToggle(id, active);
     },
-    [cloudSync, runAction]
+    [cloudSync, runAction],
   );
 
   const updateResource = useCallback(
@@ -323,15 +325,11 @@ export function useControlRoomData(params: {
         summary: `${res.resource.name}: ${res.resource.occupied_count}/${res.resource.total_capacity} (${res.resource.status})`,
       });
     },
-    [cloudSync, runAction]
+    [cloudSync, runAction],
   );
 
   const updateUnit = useCallback(
-    async (input: {
-      id: string;
-      status: RescueUnitStatus;
-      assigned_location?: string | null;
-    }) => {
+    async (input: { id: string; status: RescueUnitStatus; assigned_location?: string | null }) => {
       const res = await runAction("update rescue unit", () => updateRescueUnitApi(input));
       if (!res) return;
       setRescueUnits(res.units);
@@ -342,7 +340,7 @@ export function useControlRoomData(params: {
         summary: `${res.unit.callsign} set to ${res.unit.status}`,
       });
     },
-    [cloudSync, runAction]
+    [cloudSync, runAction],
   );
 
   const runBenchmark = useCallback(
@@ -350,7 +348,7 @@ export function useControlRoomData(params: {
       const summary = await runAction("run benchmark", () => runEvalBenchmark(mode, split));
       if (summary) setEvalSummary(summary);
     },
-    [runAction]
+    [runAction],
   );
 
   const resetDemo = useCallback(async () => {

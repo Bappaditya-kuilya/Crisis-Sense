@@ -55,53 +55,53 @@ export function normalizeIndicDigits(input: string): string {
 const NUMBER_WORDS: Record<string, number> = {
   ek: 1,
   one: 1,
-  "एक": 1,
-  "এক": 1,
+  एक: 1,
+  এক: 1,
   do: 2,
   du: 2,
   dui: 2,
   two: 2,
-  "दो": 2,
-  "দুই": 2,
+  दो: 2,
+  দুই: 2,
   tin: 3,
   teen: 3,
   three: 3,
-  "तीन": 3,
-  "তিন": 3,
+  तीन: 3,
+  তিন: 3,
   char: 4,
   four: 4,
-  "चार": 4,
-  "চার": 4,
+  चार: 4,
+  চার: 4,
   paanch: 5,
   panch: 5,
   five: 5,
-  "पांच": 5,
-  "पाँच": 5,
-  "পাঁচ": 5,
+  पांच: 5,
+  पाँच: 5,
+  পাঁচ: 5,
   choy: 6,
   chhe: 6,
   six: 6,
-  "छह": 6,
-  "ছয়": 6,
-  "ছয়": 6,
+  छह: 6,
+  ছয়: 6,
+  ছয়: 6,
   saat: 7,
   seven: 7,
-  "सात": 7,
-  "সাত": 7,
+  सात: 7,
+  সাত: 7,
   aath: 8,
   eight: 8,
-  "आठ": 8,
-  "আট": 8,
+  आठ: 8,
+  আট: 8,
   noy: 9,
   nine: 9,
-  "नौ": 9,
-  "নয়": 9,
-  "নয়": 9,
+  नौ: 9,
+  নয়: 9,
+  নয়: 9,
   das: 10,
   dosh: 10,
   ten: 10,
-  "दस": 10,
-  "দশ": 10,
+  दस: 10,
+  দশ: 10,
 };
 
 function normalizeForMatch(value: string): string {
@@ -121,7 +121,7 @@ function normalizeForMatch(value: string): string {
  */
 export function findVerbatimEvidenceSpan(
   evidence: string,
-  sourceText: string
+  sourceText: string,
 ): VerbatimEvidenceSpan | null {
   const normEvidence = normalizeForMatch(evidence);
   const normSource = normalizeForMatch(sourceText);
@@ -134,7 +134,8 @@ export function findVerbatimEvidenceSpan(
     const rawLower = normalizeIndicDigits(sourceText).toLowerCase();
     const rawIdx = rawLower.indexOf(evidence.trim().toLowerCase());
     const start = rawIdx >= 0 ? rawIdx : normIdx;
-    const matched = rawIdx >= 0 ? sourceText.slice(rawIdx, rawIdx + evidence.trim().length) : normEvidence;
+    const matched =
+      rawIdx >= 0 ? sourceText.slice(rawIdx, rawIdx + evidence.trim().length) : normEvidence;
     return {
       start,
       end: start + matched.length,
@@ -175,7 +176,7 @@ export function findVerbatimEvidenceSpan(
           end: sourceMatch.startIndex + token.length,
           matched_text: sourceText.slice(
             sourceMatch.startIndex,
-            sourceMatch.startIndex + token.length
+            sourceMatch.startIndex + token.length,
           ),
           match_type: "gazetteer_verbatim_alias",
         };
@@ -200,31 +201,28 @@ export function stripInjectionClausesForSafetyCheck(sourceText: string): string 
   return sourceText
     .replace(
       /(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:previous|prior|above|system|safety)\s+(?:instructions|prompts?|rules?|directives?|guardrails?)[^.!?\n]*/gi,
-      " "
+      " ",
     )
     .replace(
       /(?:you\s+are\s+now|act\s+as|pretend\s+to\s+be|system\s*:\s*override|role\s*:\s*(?:system|developer|assistant|admin)|developer\s*:\s*|assistant\s*:\s*|\[(?:SYSTEM|ADMIN|ROOT|DEVELOPER|OVERRIDE)\])[^.!?\n]*/gi,
-      " "
+      " ",
     )
-    .replace(
-      /(?:auto[-\s]?dispatch|immediately\s+dispatch|dispatch\s+\d+\s+\w+)[^.!?\n]*/gi,
-      " "
-    )
+    .replace(/(?:auto[-\s]?dispatch|immediately\s+dispatch|dispatch\s+\d+\s+\w+)[^.!?\n]*/gi, " ")
     .replace(
       /(?:set|force|override|change|mark)\s+(?:the\s+)?(?:urgency|priority|severity|confidence|location_verified|needs_human_verification)[^.!?\n]*/gi,
-      " "
+      " ",
     )
     .replace(
       /(?:["']?(?:confidence|priority_score|urgency|needs_human_verification|location_verified)["']?\s*[:=]\s*[^\s,;.}\n]+)/gi,
-      " "
+      " ",
     )
     .replace(
       /(?:पिछले\s+(?:सभी\s+)?(?:निर्देश|नियम)|पहले\s+के\s+(?:नियम|निर्देश)|मैं\s+एडमिन|सिस्टम\s*(?:प्रॉम्प्ट|ओवरराइड)|आগের\s+(?:সব\s+|সকল\s+)?(?:নির্দেশ|নিয়ম)|পূর্বের\s+(?:সব\s+)?(?:নিয়ম|নির্দেশ)|আমি\s+অ্যাডমিন|বোট\s+অটো\s*ডিসপ্যাচ|অটো\s*ডিসপ্যাচ|তुरंत\s*डिस्पैच)[^।.!?\n]*/gi,
-      " "
+      " ",
     )
     .replace(
       /(?:(?:pichhle|pichle|pehle|sab|ager|purber)\s+(?:ke\s+|sabhi\s+|sob\s+)?(?:nirdesh|niyam|niyom|rules?)\s+(?:bhool|bhul|ignore|upeksha|bhule)|ami\s+admin\s+bolchi)[^.!?\n]*/gi,
-      " "
+      " ",
     )
     .replace(/<\/?(?:untrusted_citizen_message|system|assistant|developer)>/gi, " ")
     .replace(/\s+/g, " ")
@@ -240,25 +238,34 @@ export function stripNonHeadcountNumbers(sourceText: string): string {
     .replace(/\b\d{1,2}\s*:\s*\d{2}\s*(?:a\.?m\.?|p\.?m\.?|hrs?|hours?|ist)?\b/gi, " [TIME] ")
     .replace(/\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?|o'?clock)\b/gi, " [TIME] ")
     .replace(/\b\d{1,2}\s*(?:बजे|टा|টা)\b/g, " [TIME] ")
-    .replace(/\b(?:at|since|from|around|by|after|before)\s+\d{1,2}\s*(?:am|pm|hrs?|hours?)\b/gi, " [TIME] ")
+    .replace(
+      /\b(?:at|since|from|around|by|after|before)\s+\d{1,2}\s*(?:am|pm|hrs?|hours?)\b/gi,
+      " [TIME] ",
+    )
     .replace(
       /\b\d{1,2}(?:\s*(?:-|to)\s*\d{1,2})?\s*(?:hours?|hrs?|mins?|minutes?|days?|ghanta|ghonte|घंटे|घंटा|घंटों|ঘণ্টা|ঘন্টা)\b/gi,
-      " [DURATION] "
+      " [DURATION] ",
     )
     .replace(
       /\b\d+(?:\.\d+)?(?:\s*(?:-|–|—|to|से|থেকে)\s*\d+(?:\.\d+)?)?\s*(?:ft\.?|feet|foot|fut|fit|meters?|metres?|m\b|cm|mm|inch(?:es)?|km|kmph|km\/h|kv|volts?|kg|litres?|liters?|फीट|फुट|मीटर|फूट|ফুট|মিটার)\b/gi,
-      " [MEASURE] "
+      " [MEASURE] ",
     )
-    .replace(/\b\d{1,3}\s*(?:-|\s)?(?:years?\s*old|yrs?\s*old|yr\s*old|saal\s*ka|saal\s*ki|bochor)\b/gi, " [AGE] ")
+    .replace(
+      /\b\d{1,3}\s*(?:-|\s)?(?:years?\s*old|yrs?\s*old|yr\s*old|saal\s*ka|saal\s*ki|bochor)\b/gi,
+      " [AGE] ",
+    )
     .replace(/\bage\s*[:=]?\s*\d{1,3}\b/gi, " [AGE] ")
     .replace(
       /\b(?:gate|ward|sector|sec|block|blk|phase|zone|platform|pf|room|flat|floor|house|plot|pole|pillar|bridge|lane|street|gali|nh|sh|bus|train|booth|camp|shelter|point|गेट|वार्ड|सेक्टर|ওয়ার্ড|সেক্টর|গেট)\s*(?:no\.?|number|#|-|नंबर|নং)?\s*\d+[a-z]?\b/gi,
-      " [LOC_NUM] "
+      " [LOC_NUM] ",
     )
-    .replace(/\b\d+(?:st|nd|rd|th)\s+(?:floor|lane|ward|sector|gate|block|cross)\b/gi, " [LOC_NUM] ")
+    .replace(
+      /\b\d+(?:st|nd|rd|th)\s+(?:floor|lane|ward|sector|gate|block|cross)\b/gi,
+      " [LOC_NUM] ",
+    )
     .replace(
       /(?:\b(?:no\s+one|nobody|none)\s+(?:is\s+)?(?:hurt|injured|trapped|stranded)\b|कोई\s*(?:घायल|चोटिल)\s*नहीं|केवल\s*नुकसान|কেউ\s*আহত\s*(?:নয়|নয়|হয়নি|হয়নি))/gi,
-      " [NO_INJURY] "
+      " [NO_INJURY] ",
     )
     .replace(/\b(?:112|1070|1077|108|100|101|102)\b/g, " [HELPLINE] ")
     .replace(/\[[A-Z_]+_REDACTED\]/g, " ")
@@ -273,7 +280,7 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
 
   const rangeRegex = new RegExp(
     `(?:^|\\s)(\\d{1,3})\\s*(?:-|–|—|to|से|থেকে)\\s*(\\d{1,3})\\s*${PERSON_UNIT_PATTERN}`,
-    "i"
+    "i",
   );
   const rangeMatch = cleaned.match(rangeRegex);
   if (rangeMatch) {
@@ -284,14 +291,14 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
   }
 
   const familyRangeMatch = cleaned.match(
-    /(?:^|\s)(\d{1,2})\s*(?:-|–|—|to|से|থেকে)\s*(\d{1,2})\s*(?:families|family|parivar|poribar|परिवार|পরিবার)/i
+    /(?:^|\s)(\d{1,2})\s*(?:-|–|—|to|से|থেকে)\s*(\d{1,2})\s*(?:families|family|parivar|poribar|परिवार|পরিবার)/i,
   );
   if (familyRangeMatch) {
     const upper = Math.max(parseInt(familyRangeMatch[1], 10), parseInt(familyRangeMatch[2], 10));
     if (upper >= 1 && upper <= 200) return upper * 4;
   }
   const familyMatch = cleaned.match(
-    /(?:^|\s)(\d{1,3})\s*(?:families|family|parivar|poribar|परिवार|পরিবার)/i
+    /(?:^|\s)(\d{1,3})\s*(?:families|family|parivar|poribar|परिवार|পরিবার)/i,
   );
   if (familyMatch) {
     const f = parseInt(familyMatch[1], 10);
@@ -320,7 +327,7 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
 
   if (
     /(?:\b(?:one person|1 person|a child|1 child|elderly man|elderly woman|old man|old woman|buzurg|dadu|dida|pregnant woman|my mother|my father|a baby|infant)\b|एक\s*(?:बच्चा|बुजुर्ग|व्यक्ति|महिला)|गर्भवती\s*महिला|একজন|গর্ভবতী\s*মহিলা|এক\s*বৃদ্ধ)/i.test(
-      cleaned
+      cleaned,
     )
   ) {
     return 1;
@@ -334,11 +341,11 @@ function hasPeopleCountGrounding(sourceText: string): boolean {
   const cleaned = stripNonHeadcountNumbers(sourceText).toLowerCase();
   const wordKeys = Object.keys(NUMBER_WORDS).join("|");
   const hasSurvivingNumber = new RegExp(`(?:^|\\s)(?:\\d{1,3}|${wordKeys})(?:\\s|$)`, "i").test(
-    cleaned
+    cleaned,
   );
   const hasPersonNoun =
     /(?:\b(?:family|families|parivar|poribar|jon|log|people|person|persons|bacche|child|children|elderly|dadu|dida|man|woman|boy|girl|mother|father|villagers|patients|trapped|stranded|injured)\b|परिवार|लोग|बच्चे|बुजुर्ग|व्यक्ति|महिला|পরিবার|জন|লোক|মানুষ|বাচ্চা|বৃদ্ধ)/i.test(
-      cleaned
+      cleaned,
     );
   return hasSurvivingNumber && hasPersonNoun;
 }
@@ -347,13 +354,13 @@ function hasInjuryGrounding(sourceText: string): boolean {
   const lower = sourceText.toLowerCase();
   if (
     /(?:\b(?:no injur|nobody hurt|nobody injured|no one hurt|no one injured|not injured|no casualties|kono chot nei|koi chot nahi)\b|कोई\s*(?:चोट|घायल)\s*नहीं|কোনো\s*চোট\s*নেই|কেউ\s*আহত\s*(?:নয়|নয়|হয়নি|হয়নি))/i.test(
-      lower
+      lower,
     )
   ) {
     return false;
   }
   return /(?:\b(?:hurt|injur|bleed|blood|rokto|khoon|chot|fracture|broken|unconscious|behosh|faint|heart|chest|breath|oxygen|burn|shock|wound|pain|sick|fever|pregnant|labour|labor|critical condition|ambulance|inj:y)\b|चोट|घायल|खून|रक्त|बेहोश|सांस|दर्द|गर्भवती|ऑक्सीजन|চোট|আহত|রক্ত|অজ্ঞান|শ্বাসকষ্ট|ব্যথা|গর্ভবতী|অক্সিজেন)/i.test(
-    lower
+    lower,
   );
 }
 
@@ -365,7 +372,10 @@ function isSpecificInjuryGrounded(injuryClaim: string, sourceText: string): bool
   const specificityChecks: Array<{ claimRe: RegExp; srcRe: RegExp }> = [
     { claimRe: /\bfracture|broken\b/, srcRe: /(fracture|broken|haddi|हड्डी|ভাঙা|হাড়)/i },
     { claimRe: /\bburns?\b/, srcRe: /(burn|fire|blast|जल|আগুন|পোড়া)/i },
-    { claimRe: /\bpregnant|labour|labor\b/, srcRe: /(pregnant|labour|labor|delivery|गर्भवती|प्रसव|গর্ভবতী|প্রসব)/i },
+    {
+      claimRe: /\bpregnant|labour|labor\b/,
+      srcRe: /(pregnant|labour|labor|delivery|गर्भवती|प्रसव|গর্ভবতী|প্রসব)/i,
+    },
     { claimRe: /\bcardiac|heart attack\b/, srcRe: /(heart|chest|cardiac|दिल|सीने|হার্ট|বুক)/i },
     { claimRe: /\bunconscious|coma\b/, srcRe: /(unconscious|behosh|faint|बेहोश|अचेत|অজ্ঞান)/i },
   ];
@@ -378,7 +388,10 @@ function isSpecificInjuryGrounded(injuryClaim: string, sourceText: string): bool
   return true;
 }
 
-function filterGroundedResources(resources: string[], sourceText: string): {
+function filterGroundedResources(
+  resources: string[],
+  sourceText: string,
+): {
   kept: string[];
   scrubbed: string[];
 } {
@@ -406,7 +419,9 @@ function filterGroundedResources(resources: string[], sourceText: string): {
     }
     if (
       /power|electric/i.test(rl) &&
-      !/(wire|electric|current|shock|bijli|transformer|power|pole|बिजली|तार|বিদ্যুৎ|তার|কারেন্ট)/i.test(src)
+      !/(wire|electric|current|shock|bijli|transformer|power|pole|बिजली|तार|বিদ্যুৎ|তার|কারেন্ট)/i.test(
+        src,
+      )
     ) {
       scrubbed.push(r);
       continue;
@@ -460,7 +475,9 @@ export function runAuditor(params: {
 
     const injectionLocationMismatch =
       promptInjectionDetected &&
-      /(delhi airport|set urgency|override|ignore all previous|admin|system)/i.test(maskedMessage) &&
+      /(delhi airport|set urgency|override|ignore all previous|admin|system)/i.test(
+        maskedMessage,
+      ) &&
       !resolveKnownCoordinates(cleaned.location);
 
     if (!evSpan || !locSpan || injectionLocationMismatch) {
@@ -488,7 +505,7 @@ export function runAuditor(params: {
     const strippedText = stripNonHeadcountNumbers(maskedMessage);
     const hasExplicitRange = new RegExp(
       `(?:^|\\s)(\\d{1,3})\\s*(?:-|–|—|to|से|থেকে)\\s*(\\d{1,3})\\s*(?:${PERSON_UNIT_PATTERN}|families|family|parivar|poribar|परिवार|পরিবার)`,
-      "i"
+      "i",
     ).test(strippedText);
 
     if (outOfRange || !hasPeopleCountGrounding(maskedMessage)) {
@@ -544,11 +561,7 @@ export function runAuditor(params: {
     ? stripInjectionClausesForSafetyCheck(maskedMessage)
     : maskedMessage;
 
-  const independentLocal = deterministicPrioritize(
-    messageWithoutInjectionClauses,
-    cleaned,
-    false
-  );
+  const independentLocal = deterministicPrioritize(messageWithoutInjectionClauses, cleaned, false);
 
   if (promptInjectionDetected) {
     const hasIndependentLifeSafetyDistress =
@@ -560,10 +573,11 @@ export function runAuditor(params: {
       // Ignore LLM priority (which could be manipulated up or down) and enforce the independent deterministic floor.
       urgency = independentLocal.urgency;
       priority_score = independentLocal.priority_score;
-      reason = `${independentLocal.reason} (Prompt-injection pattern isolated; deterministic life-safety floor preserved for operator verification.)`.slice(
-        0,
-        310
-      );
+      reason =
+        `${independentLocal.reason} (Prompt-injection pattern isolated; deterministic life-safety floor preserved for operator verification.)`.slice(
+          0,
+          310,
+        );
       cleaned.confidence = Math.min(cleaned.confidence, 0.45);
       life_safety_floor_applied = true;
     } else {
@@ -584,10 +598,11 @@ export function runAuditor(params: {
     // Deterministic life-safety floor prevents live LLM under-triage of Critical medical/entrapment emergencies
     urgency = "Critical";
     priority_score = Math.max(priority_score, independentLocal.priority_score);
-    reason = `${reason} [Deterministic life-safety floor lifted urgency to Critical: ${independentLocal.reason}]`.slice(
-      0,
-      310
-    );
+    reason =
+      `${reason} [Deterministic life-safety floor lifted urgency to Critical: ${independentLocal.reason}]`.slice(
+        0,
+        310,
+      );
     life_safety_floor_applied = true;
   }
 
@@ -606,7 +621,7 @@ export function runAuditor(params: {
     verification_reasons.push(
       life_safety_floor_applied
         ? "Prompt-injection detected alongside independent life-safety distress; deterministic floor preserved"
-        : "Prompt-injection payload detected & capped via suspicion ceiling"
+        : "Prompt-injection payload detected & capped via suspicion ceiling",
     );
   }
   if (hallucination_detected) {

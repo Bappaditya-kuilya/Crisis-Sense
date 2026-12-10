@@ -7,10 +7,7 @@ import {
   getQueueLayoutConfig,
 } from "../src/utils/queueLayout.ts";
 
-function makeCluster(
-  id: string,
-  overrides: Partial<IncidentCluster> = {}
-): IncidentCluster {
+function makeCluster(id: string, overrides: Partial<IncidentCluster> = {}): IncidentCluster {
   return {
     id,
     headline: `Incident ${id}`,
@@ -73,45 +70,48 @@ describe("IncidentQueue Filter & Framer Motion Layout Config", () => {
   it("filters clusters strictly by urgency, verification, merged, rejected, and search query", () => {
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "All", "").filtered.map((c) => c.id),
-      ["c1", "c2", "c3", "c4"]
+      ["c1", "c2", "c3", "c4"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "Critical", "").filtered.map((c) => c.id),
-      ["c1"]
+      ["c1"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "High", "").filtered.map((c) => c.id),
-      ["c2"]
+      ["c2"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "Medium", "").filtered.map((c) => c.id),
-      ["c3"]
+      ["c3"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "Low", "").filtered.map((c) => c.id),
-      ["c4"]
+      ["c4"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "NeedsVerification", "").filtered.map((c) => c.id),
-      ["c2"]
+      ["c2"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "Merged", "").filtered.map((c) => c.id),
-      ["c1"]
+      ["c1"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "Rejected", "").filtered.map((c) => c.id),
-      ["c5"]
+      ["c5"],
     );
     assert.deepEqual(
       filterIncidentClusters(sampleClusters, "All", "contai").filtered.map((c) => c.id),
-      ["c3"]
+      ["c3"],
     );
   });
 
   it("returns spring layout transitions for standard motion and instant zero-offset transitions for reduced motion", () => {
     const standard = getQueueLayoutConfig(false);
-    assert.equal("type" in standard.tabIndicatorTransition && standard.tabIndicatorTransition.type, "spring");
+    assert.equal(
+      "type" in standard.tabIndicatorTransition && standard.tabIndicatorTransition.type,
+      "spring",
+    );
     assert.equal("type" in standard.layoutTransition && standard.layoutTransition.type, "spring");
     assert.ok(standard.enterOffsetY > 0);
     assert.ok(standard.exitOffsetY < 0);
@@ -123,6 +123,9 @@ describe("IncidentQueue Filter & Framer Motion Layout Config", () => {
     assert.equal(reduced.enterOffsetY, 0);
     assert.equal(reduced.exitOffsetY, 0);
     assert.equal(computeRowStaggerDelay(3, reduced), 0);
-    assert.ok("duration" in reduced.tabIndicatorTransition && reduced.tabIndicatorTransition.duration <= 0.02);
+    assert.ok(
+      "duration" in reduced.tabIndicatorTransition &&
+        reduced.tabIndicatorTransition.duration <= 0.02,
+    );
   });
 });

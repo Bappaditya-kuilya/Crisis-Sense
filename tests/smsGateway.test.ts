@@ -132,13 +132,16 @@ test("Express Webhook: POST /api/webhooks/twilio-sms ingests JSON compact SMS, m
     assert.equal(
       data.cluster.source_messages[0].masked_text.includes("9000012345"),
       false,
-      "Raw phone number must never be persisted in source_messages"
+      "Raw phone number must never be persisted in source_messages",
     );
     assert.match(data.cluster.source_messages[0].masked_text, /\+91 ••••• ••345/);
     assert.equal(data.parsed_sms.parsed_people_count, 6);
     assert.equal(data.gateway_meta.simulated, true);
     assert.match(data.gateway_meta.message_sid, /^SM[a-f0-9]{32}$/i);
-    assert.match(data.twiml_reply, /<Response>[\s\S]*<Message>[\s\S]*<\/Message>[\s\S]*<\/Response>/);
+    assert.match(
+      data.twiml_reply,
+      /<Response>[\s\S]*<Message>[\s\S]*<\/Message>[\s\S]*<\/Response>/,
+    );
   } finally {
     server.close();
   }

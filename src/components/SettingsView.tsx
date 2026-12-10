@@ -57,7 +57,8 @@ export function SettingsView({
           Command Settings &amp; Safety Guardrails
         </h1>
         <p className="mt-1 text-[13.5px] text-slate-600 dark:text-slate-400">
-          Configure operator interface language, operational theme, optional Cloud Firestore operator sign-in, and resilience fallback controls.
+          Configure operator interface language, operational theme, optional Cloud Firestore
+          operator sign-in, and resilience fallback controls.
         </p>
       </div>
 
@@ -66,7 +67,10 @@ export function SettingsView({
         <div className="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-display font-bold text-[15px]">
-              <Cloud className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <Cloud
+                className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                aria-hidden="true"
+              />
               <span>Cloud Firestore Operator Sync</span>
             </div>
             <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -74,7 +78,8 @@ export function SettingsView({
             </span>
           </div>
           <p className="text-[12.5px] text-slate-600 dark:text-slate-400">
-            Dashboard triage works instantly with zero login wall. Sign in with Google to mirror verified operator actions, advisories, and shelter updates to Cloud Firestore.
+            Dashboard triage works instantly with zero login wall. Sign in with Google to mirror
+            verified operator actions, advisories, and shelter updates to Cloud Firestore.
           </p>
           {operatorUser ? (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
@@ -117,7 +122,8 @@ export function SettingsView({
             <span>Operational Display Mode</span>
           </div>
           <p className="text-[12.5px] text-slate-600 dark:text-slate-400">
-            Switch between daylight high-clarity command view and low-glare dark control-room operations for night cyclone shifts.
+            Switch between daylight high-clarity command view and low-glare dark control-room
+            operations for night cyclone shifts.
           </p>
           <div className="flex items-center gap-2 pt-1">
             <button
@@ -156,7 +162,8 @@ export function SettingsView({
             <span>Operator Interface Language</span>
           </div>
           <p className="text-[12.5px] text-slate-600 dark:text-slate-400">
-            Instantly switches command navigation, triage cards, verification actions, and safety notices.
+            Instantly switches command navigation, triage cards, verification actions, and safety
+            notices.
           </p>
           <div className="flex items-center gap-2 pt-1">
             {(
@@ -188,7 +195,8 @@ export function SettingsView({
             <span>AI Failure Fallback Drill</span>
           </div>
           <p className="text-[12.5px] text-slate-600 dark:text-slate-400">
-            Simulate Gemini API outage or rate-limit to verify deterministic multilingual HI/BN/EN triage fallback.
+            Simulate Gemini API outage or rate-limit to verify deterministic multilingual HI/BN/EN
+            triage fallback.
           </p>
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-[12.5px] font-medium text-slate-800 dark:text-slate-200">
@@ -250,20 +258,32 @@ export function SettingsView({
         </div>
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px] text-slate-700 dark:text-slate-300">
           <li className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-            <strong className="text-slate-900 dark:text-slate-100 block">Zero-Hallucination Auditor</strong>
-            Verbatim checks strip ungrounded locations, headcounts, or injuries before persisting or mapping.
+            <strong className="text-slate-900 dark:text-slate-100 block">
+              Zero-Hallucination Auditor
+            </strong>
+            Verbatim checks strip ungrounded locations, headcounts, or injuries before persisting or
+            mapping.
           </li>
           <li className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-            <strong className="text-slate-900 dark:text-slate-100 block">Location-Gated Deduplication</strong>
-            Reports with missing or null locations are strictly blocked from merging or plotting on the Live Map.
+            <strong className="text-slate-900 dark:text-slate-100 block">
+              Location-Gated Deduplication
+            </strong>
+            Reports with missing or null locations are strictly blocked from merging or plotting on
+            the Live Map.
           </li>
           <li className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-            <strong className="text-slate-900 dark:text-slate-100 block">Pre-LLM PII Masking &amp; XSS Strip</strong>
-            Indian mobile numbers, 12-digit IDs, emails, and HTML/script payloads are scrubbed prior to storage.
+            <strong className="text-slate-900 dark:text-slate-100 block">
+              Pre-LLM PII Masking &amp; XSS Strip
+            </strong>
+            Indian mobile numbers, 12-digit IDs, emails, and HTML/script payloads are scrubbed prior
+            to storage.
           </li>
           <li className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3">
-            <strong className="text-slate-900 dark:text-slate-100 block">No Auto-Dispatch Guarantee</strong>
-            Every Planner recommendation carries <span className="font-mono">suggestion_only: true</span> requiring human approval.
+            <strong className="text-slate-900 dark:text-slate-100 block">
+              No Auto-Dispatch Guarantee
+            </strong>
+            Every Planner recommendation carries{" "}
+            <span className="font-mono">suggestion_only: true</span> requiring human approval.
           </li>
         </ul>
       </div>

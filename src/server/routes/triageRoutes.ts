@@ -57,9 +57,7 @@ export function createTriageRouter({
   router.get("/api/incidents", (req, res) => {
     const urgency = typeof req.query.urgency === "string" ? req.query.urgency : undefined;
     const verification_status =
-      typeof req.query.verification_status === "string"
-        ? req.query.verification_status
-        : undefined;
+      typeof req.query.verification_status === "string" ? req.query.verification_status : undefined;
     const include_rejected = req.query.include_rejected === "true";
 
     const clusters = listIncidentClusters({
@@ -114,11 +112,7 @@ export function createTriageRouter({
       realtimeBus.publish({
         type: "incident:triaged",
         severity:
-          saved.urgency === "Critical"
-            ? "critical"
-            : saved.urgency === "High"
-              ? "high"
-              : "info",
+          saved.urgency === "Critical" ? "critical" : saved.urgency === "High" ? "high" : "info",
         title: `${saved.urgency} ${source_channel === "Citizen SOS" ? "Citizen SOS" : "Report"} · ${saved.location ?? "Unlocated"}`,
         detail: saved.headline,
         incident_id: saved.id,
@@ -180,11 +174,7 @@ export function createTriageRouter({
     realtimeBus.publish({
       type: "incident:triaged",
       severity:
-        saved.urgency === "Critical"
-          ? "critical"
-          : saved.urgency === "High"
-            ? "high"
-            : "info",
+        saved.urgency === "Critical" ? "critical" : saved.urgency === "High" ? "high" : "info",
       title: `Offline SMS (${saved.urgency}) · ${saved.location ?? "Unlocated"}`,
       detail: `${parsedSms.masked_sender}: ${saved.headline}`,
       incident_id: saved.id,
@@ -252,45 +242,50 @@ export function createTriageRouter({
   });
 
   // Approve or revoke suggested resource plan (audit only; never auto-dispatches)
-  router.patch("/api/incidents/:id/approve-plan", mutationRateLimiter, operatorWriteGuard, (req, res) => {
-    const id = String(req.params.id || "").trim();
-    if (!id || id.length > 64) {
-      res.status(400).json({ error: "Invalid incident ID." });
-      return;
-    }
+  router.patch(
+    "/api/incidents/:id/approve-plan",
+    mutationRateLimiter,
+    operatorWriteGuard,
+    (req, res) => {
+      const id = String(req.params.id || "").trim();
+      if (!id || id.length > 64) {
+        res.status(400).json({ error: "Invalid incident ID." });
+        return;
+      }
 
-    const parsed = ApprovePlanSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: "Invalid plan approval payload." });
-      return;
-    }
+      const parsed = ApprovePlanSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid plan approval payload." });
+        return;
+      }
 
-    const updated = approveResourcePlan({
-      id,
-      approved: parsed.data.approved,
-      operator_note: parsed.data.operator_note,
-    });
+      const updated = approveResourcePlan({
+        id,
+        approved: parsed.data.approved,
+        operator_note: parsed.data.operator_note,
+      });
 
-    if (!updated) {
-      res.status(404).json({ error: "Incident not found." });
-      return;
-    }
+      if (!updated) {
+        res.status(404).json({ error: "Incident not found." });
+        return;
+      }
 
-    realtimeBus.publish({
-      type: "plan:approved",
-      severity: "info",
-      title: updated.plan_approved
-        ? `Resource Plan Approved · ${updated.location ?? "Unlocated"}`
-        : `Resource Plan Revoked · ${updated.location ?? "Unlocated"}`,
-      detail: updated.headline,
-      incident_id: updated.id,
-    });
+      realtimeBus.publish({
+        type: "plan:approved",
+        severity: "info",
+        title: updated.plan_approved
+          ? `Resource Plan Approved · ${updated.location ?? "Unlocated"}`
+          : `Resource Plan Revoked · ${updated.location ?? "Unlocated"}`,
+        detail: updated.headline,
+        incident_id: updated.id,
+      });
 
-    res.json({
-      cluster: updated,
-      stats: computeQueueStats(),
-    });
-  });
+      res.json({
+        cluster: updated,
+        stats: computeQueueStats(),
+      });
+    },
+  );
 
   // 24-hour incoming distress report rate metrics
   router.get("/api/metrics/intake-rate", (_req, res) => {

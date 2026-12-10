@@ -44,7 +44,7 @@ export function ResourcesBoardView({
 
   const filteredResources = useMemo(
     () => (typeFilter === "all" ? resources : resources.filter((r) => r.type === typeFilter)),
-    [resources, typeFilter]
+    [resources, typeFilter],
   );
 
   const totals = useMemo(() => {
@@ -67,7 +67,7 @@ export function ResourcesBoardView({
 
   const changeResourceStatus = async (
     res: LiveReliefResource,
-    status: LiveResourceOperationalStatus
+    status: LiveResourceOperationalStatus,
   ) => {
     setBusyId(res.id);
     try {
@@ -84,9 +84,7 @@ export function ResourcesBoardView({
         id: unit.id,
         status,
         assigned_location:
-          status === "Assigned (Approved)"
-            ? unit.assigned_location || unit.home_base
-            : null,
+          status === "Assigned (Approved)" ? unit.assigned_location || unit.home_base : null,
       });
     } finally {
       setBusyId(null);
@@ -101,7 +99,8 @@ export function ResourcesBoardView({
             Live Shelter Capacity &amp; Rescue Unit Readiness
           </h1>
           <p className="mt-1 text-[13.5px] text-slate-600 dark:text-slate-400">
-            Track real-time hospital beds, cyclone shelter occupancy, supply staging, and human-approved rescue unit assignments.
+            Track real-time hospital beds, cyclone shelter occupancy, supply staging, and
+            human-approved rescue unit assignments.
           </p>
         </div>
 
@@ -117,9 +116,13 @@ export function ResourcesBoardView({
 
       {/* Zero Auto-Dispatch Guardrail Banner */}
       <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/90 dark:border-amber-500/30 px-4 py-3 flex items-center gap-2.5 text-[12.5px] font-medium text-amber-950 dark:text-amber-200">
-        <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
+        <ShieldCheck
+          className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0"
+          aria-hidden="true"
+        />
         <span>
-          Human Commander Approval Mandatory — CrisisSense never auto-dispatches boats, ambulances, or field teams. Status changes below require explicit operator action.
+          Human Commander Approval Mandatory — CrisisSense never auto-dispatches boats, ambulances,
+          or field teams. Status changes below require explicit operator action.
         </span>
       </div>
 
@@ -163,17 +166,9 @@ export function ResourcesBoardView({
             const pct = computeOccupancyPct(res.occupied_count, res.total_capacity);
             const available = Math.max(0, res.total_capacity - res.occupied_count);
             const barColor =
-              pct >= 95
-                ? "bg-rose-500"
-                : pct >= 80
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
+              pct >= 95 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
             const Icon =
-              res.type === "hospital"
-                ? HeartPulse
-                : res.type === "shelter"
-                  ? Users
-                  : Package;
+              res.type === "hospital" ? HeartPulse : res.type === "shelter" ? Users : Package;
 
             return (
               <article
@@ -299,7 +294,10 @@ export function ResourcesBoardView({
                   <tr key={unit.id} data-testid={`unit-row-${unit.id}`}>
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5">
-                        <Ambulance className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                        <Ambulance
+                          className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"
+                          aria-hidden="true"
+                        />
                         {unit.callsign}
                       </span>
                     </td>
@@ -319,30 +317,30 @@ export function ResourcesBoardView({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {(["Standby", "Assigned (Approved)", "Maintenance"] as RescueUnitStatus[]).map(
-                          (st) => {
-                            const active = unit.status === st;
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                disabled={busyId === unit.id}
-                                onClick={() => changeUnitStatus(unit, st)}
-                                className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors whitespace-nowrap ${
-                                  active
-                                    ? st === "Assigned (Approved)"
-                                      ? "bg-emerald-600 text-white"
-                                      : st === "Maintenance"
-                                        ? "bg-amber-600 text-white"
-                                        : "bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950"
-                                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                                }`}
-                              >
-                                {st}
-                              </button>
-                            );
-                          }
-                        )}
+                        {(
+                          ["Standby", "Assigned (Approved)", "Maintenance"] as RescueUnitStatus[]
+                        ).map((st) => {
+                          const active = unit.status === st;
+                          return (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={busyId === unit.id}
+                              onClick={() => changeUnitStatus(unit, st)}
+                              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors whitespace-nowrap ${
+                                active
+                                  ? st === "Assigned (Approved)"
+                                    ? "bg-emerald-600 text-white"
+                                    : st === "Maintenance"
+                                      ? "bg-amber-600 text-white"
+                                      : "bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          );
+                        })}
                       </div>
                     </td>
                   </tr>

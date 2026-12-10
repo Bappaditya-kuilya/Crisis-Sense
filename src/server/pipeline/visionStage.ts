@@ -80,8 +80,7 @@ export async function runVisionHazardStage(params: {
             parts: [
               { inlineData: { mimeType: parsedImg.mimeType, data: parsedImg.data } },
               {
-                text:
-                  "Inspect this disaster field photo for emergency triage. Describe ONLY visible physical hazards (water depth, structural collapse, fire/smoke, stranded people, blocked road). NEVER guess or fabricate any city, district, or street name from the image.",
+                text: "Inspect this disaster field photo for emergency triage. Describe ONLY visible physical hazards (water depth, structural collapse, fire/smoke, stranded people, blocked road). NEVER guess or fabricate any city, district, or street name from the image.",
               },
             ],
           },
@@ -93,7 +92,7 @@ export async function runVisionHazardStage(params: {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           },
         }),
-      9000
+      9000,
     );
     const visParsed = JSON.parse((visRes.text ?? "{}").trim()) as VisionHazardResult;
     const visualSummary = (visParsed.visual_hazard_summary || "").slice(0, 280) || null;

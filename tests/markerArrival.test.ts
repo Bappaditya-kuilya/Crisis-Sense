@@ -86,4 +86,3 @@ describe("Incident Map Marker Framer Motion Arrival Logic", () => {
     assert.notEqual(medGlow.ringHex, lowGlow.ringHex);
   });
 });
-

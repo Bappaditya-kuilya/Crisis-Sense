@@ -14,7 +14,7 @@ import { ActiveWorkspace, type TriageSourceChannel } from "./components/ActiveWo
 import { AppOverlays } from "./components/AppOverlays";
 
 const CitizenSosPortal = lazy(() =>
-  import("./components/CitizenSosPortal").then((m) => ({ default: m.CitizenSosPortal }))
+  import("./components/CitizenSosPortal").then((m) => ({ default: m.CitizenSosPortal })),
 );
 
 const HEADER_AERIAL_BG = "/src/assets/images/coastal_flood_aerial_bg_1796741598551.jpg";
@@ -39,7 +39,7 @@ export default function App() {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("mode") === "sos"
       ? "sos"
-      : "control"
+      : "control",
   );
 
   const { theme, toggleTheme, uiLang, setUiLang, t } = useThemeAndLocale();
@@ -70,7 +70,7 @@ export default function App() {
     onDispatchMessage: useCallback(
       (msg: SimulateNightMessage) =>
         submitTriageRef.current({ messages: [msg.text], source_channel: msg.channel }),
-      []
+      [],
     ),
   });
 
@@ -119,10 +119,10 @@ export default function App() {
 
   const activeAdvisoryCount = useMemo(
     () => data.advisories.filter((a) => a.active).length,
-    [data.advisories]
+    [data.advisories],
   );
   const selectedCluster = selectedClusterId
-    ? data.clusters.find((c) => c.id === selectedClusterId) ?? null
+    ? (data.clusters.find((c) => c.id === selectedClusterId) ?? null)
     : null;
   const activeUrgencyFilter: Urgency | "All" =
     queueFilter === "Critical" ||
@@ -403,7 +403,10 @@ export default function App() {
           className="shrink-0 bg-white dark:bg-[#111827] border-t border-slate-200/90 dark:border-slate-800 px-4 sm:px-7 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-600 dark:text-slate-400"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+            <Info
+              className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+              aria-hidden="true"
+            />
             <span className="truncate sm:whitespace-normal font-medium text-slate-700 dark:text-slate-300">
               {t.disclaimer}
             </span>

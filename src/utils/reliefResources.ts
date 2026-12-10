@@ -162,7 +162,7 @@ export function toFallbackLiveResources(): LiveReliefResource[] {
 
 export function filterReliefResources(
   resources: EmergencyReliefResource[],
-  allowedTypes?: ReliefResourceType[]
+  allowedTypes?: ReliefResourceType[],
 ): EmergencyReliefResource[] {
   if (!allowedTypes || allowedTypes.length === 0) return resources;
   const set = new Set(allowedTypes);
@@ -197,7 +197,7 @@ export function haversineDistanceKm(
   lat1: number,
   lng1: number,
   lat2: number,
-  lng2: number
+  lng2: number,
 ): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -209,11 +209,13 @@ export function haversineDistanceKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function findNearestReliefResource<T extends { lat: number; lng: number; type: ReliefResourceType }>(
+export function findNearestReliefResource<
+  T extends { lat: number; lng: number; type: ReliefResourceType },
+>(
   lat: number,
   lng: number,
   resources: T[] = EMERGENCY_RELIEF_RESOURCES as unknown as T[],
-  type?: ReliefResourceType
+  type?: ReliefResourceType,
 ): { resource: T; distanceKm: number } | null {
   const candidates = type ? resources.filter((r) => r.type === type) : resources;
   if (candidates.length === 0) return null;
@@ -235,7 +237,9 @@ export function findNearestReliefResource<T extends { lat: number; lng: number; 
   };
 }
 
-export interface ReliefRouteLeg<T extends { id: string; name: string; type: ReliefResourceType; lat: number; lng: number }> {
+export interface ReliefRouteLeg<
+  T extends { id: string; name: string; type: ReliefResourceType; lat: number; lng: number },
+> {
   type: ReliefResourceType;
   resource: T;
   distanceKm: number;
@@ -248,7 +252,14 @@ export interface ReliefRouteLeg<T extends { id: string; name: string; type: Reli
  * emergency transit speed with a 4-minute staging floor.
  */
 export function computeNearestReliefRoutes<
-  T extends { id: string; name: string; type: ReliefResourceType; lat: number; lng: number; status?: string },
+  T extends {
+    id: string;
+    name: string;
+    type: ReliefResourceType;
+    lat: number;
+    lng: number;
+    status?: string;
+  },
 >(lat: number, lng: number, resources: T[]): ReliefRouteLeg<T>[] {
   const types: ReliefResourceType[] = ["hospital", "shelter", "supply"];
   const legs: ReliefRouteLeg<T>[] = [];
@@ -279,7 +290,7 @@ export function computeOccupancyPct(occupied: number, total: number): number {
 export function deriveResourceStatus(
   occupied: number,
   total: number,
-  explicitStatus?: "Operational" | "Near Capacity" | "Full" | "Standby"
+  explicitStatus?: "Operational" | "Near Capacity" | "Full" | "Standby",
 ): "Operational" | "Near Capacity" | "Full" | "Standby" {
   if (explicitStatus === "Standby") return "Standby";
   const pct = computeOccupancyPct(occupied, total);
@@ -310,7 +321,7 @@ export const COASTAL_LANDMARKS: CoastalLandmark[] = [
 
 export function findNearestCoastalLandmark(
   lat: number,
-  lng: number
+  lng: number,
 ): { landmark: CoastalLandmark; distanceKm: number } {
   let best = COASTAL_LANDMARKS[0];
   let bestDist = haversineDistanceKm(lat, lng, best.lat, best.lng);

@@ -35,7 +35,12 @@ test("filterReliefResources filters accurately by resource category", () => {
 });
 
 test("findNearestReliefResource locates closest hospital to Tamluk Hospital More", () => {
-  const nearest = findNearestReliefResource(22.2886, 87.9245, EMERGENCY_RELIEF_RESOURCES, "hospital");
+  const nearest = findNearestReliefResource(
+    22.2886,
+    87.9245,
+    EMERGENCY_RELIEF_RESOURCES,
+    "hospital",
+  );
   assert.ok(nearest);
   assert.equal(nearest.resource.id, "res-hosp-tamluk");
   assert.ok(nearest.distanceKm < 3);

@@ -7,10 +7,7 @@ import {
   deriveResourceStatus,
   findNearestCoastalLandmark,
 } from "../src/utils/reliefResources.ts";
-import {
-  buildCoastalFallbackWeather,
-  classifyWeatherRisk,
-} from "../src/server/weatherProxy.ts";
+import { buildCoastalFallbackWeather, classifyWeatherRisk } from "../src/server/weatherProxy.ts";
 import {
   createPublicAdvisory,
   listLiveReliefResources,
@@ -38,7 +35,7 @@ describe("Nearest Relief Proximity Routing & Capacity Logic", () => {
     assert.notEqual(
       hosp.resource.id,
       "res-hosp-haldia",
-      "Full hospital should be bypassed when other operational hospitals exist"
+      "Full hospital should be bypassed when other operational hospitals exist",
     );
     assert.ok(hosp.distanceKm > 0);
     assert.ok(hosp.etaMinutes >= 4);

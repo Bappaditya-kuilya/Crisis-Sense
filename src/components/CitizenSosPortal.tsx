@@ -60,7 +60,8 @@ const HAZARD_PRESETS = [
   {
     id: "flood-trapped",
     label: "Trapped in Floodwater",
-    template: "Water has entered ground floor, family trapped inside and need rescue boat urgently.",
+    template:
+      "Water has entered ground floor, family trapped inside and need rescue boat urgently.",
   },
   {
     id: "medical-injury",
@@ -104,9 +105,11 @@ export function CitizenSosPortal({
   const [intakeChannel, setIntakeChannel] = useState<"web" | "sms">("web");
   const [selectedLandmark, setSelectedLandmark] = useState(COASTAL_LANDMARKS[0].name);
   const [customLocation, setCustomLocation] = useState("");
-  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number; snappedNote: string } | null>(
-    null
-  );
+  const [gpsCoords, setGpsCoords] = useState<{
+    lat: number;
+    lng: number;
+    snappedNote: string;
+  } | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [peopleCount, setPeopleCount] = useState("4");
   const [hasInjury, setHasInjury] = useState(false);
@@ -120,10 +123,7 @@ export function CitizenSosPortal({
   const [mapsError, setMapsError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const activeAdvisories = useMemo(
-    () => advisories.filter((a) => a.active),
-    [advisories]
-  );
+  const activeAdvisories = useMemo(() => advisories.filter((a) => a.active), [advisories]);
 
   // Reference coordinates for nearest-shelter finder (GPS if granted, else chosen coastal landmark)
   const referenceCoords = useMemo(() => {
@@ -135,7 +135,7 @@ export function CitizenSosPortal({
 
   const nearestLegs = useMemo(
     () => computeNearestReliefRoutes(referenceCoords.lat, referenceCoords.lng, resources),
-    [referenceCoords, resources]
+    [referenceCoords, resources],
   );
 
   const rankedSheltersAndHospitals = useMemo(() => {
@@ -143,7 +143,7 @@ export function CitizenSosPortal({
       .map((r) => ({
         resource: r,
         distanceKm: Number(
-          haversineDistanceKm(referenceCoords.lat, referenceCoords.lng, r.lat, r.lng).toFixed(1)
+          haversineDistanceKm(referenceCoords.lat, referenceCoords.lng, r.lat, r.lng).toFixed(1),
         ),
       }))
       .sort((a, b) => a.distanceKm - b.distanceKm)
@@ -170,10 +170,10 @@ export function CitizenSosPortal({
       },
       () => {
         setGpsStatus(
-          "GPS permission denied or unavailable. Please pick your block/landmark manually."
+          "GPS permission denied or unavailable. Please pick your block/landmark manually.",
         );
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 8000 },
     );
   };
 
@@ -281,7 +281,8 @@ export function CitizenSosPortal({
             </div>
             <div>
               <div className="font-display text-[17px] font-extrabold leading-tight">
-                CrisisSense <span className="text-[#C62828] dark:text-rose-400">{t.citizenSosPortal}</span>
+                CrisisSense{" "}
+                <span className="text-[#C62828] dark:text-rose-400">{t.citizenSosPortal}</span>
               </div>
               <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
                 Purba Medinipur &amp; Coastal West Bengal Public Assistance
@@ -338,10 +339,17 @@ export function CitizenSosPortal({
         className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-6 focus:outline-none"
       >
         {/* Official Emergency Helplines Strip */}
-        <section aria-label="Official Emergency Helplines" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <section
+          aria-label="Official Emergency Helplines"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+        >
           {[
             { num: "112", label: "National Emergency Response", sub: "Police · Fire · Disaster" },
-            { num: "1070", label: "WB State Disaster Control Room", sub: "24x7 Flood & Cyclone Desk" },
+            {
+              num: "1070",
+              label: "WB State Disaster Control Room",
+              sub: "24x7 Flood & Cyclone Desk",
+            },
             { num: "108", label: "Emergency Medical Ambulance", sub: "Trauma & Hospital Transfer" },
           ].map((h) => (
             <a
@@ -359,7 +367,9 @@ export function CitizenSosPortal({
                 <div className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate mt-0.5">
                   {h.label}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{h.sub}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {h.sub}
+                </div>
               </div>
             </a>
           ))}
@@ -429,7 +439,8 @@ export function CitizenSosPortal({
                   Send Distress Report to Control Room
                 </h1>
                 <p className="mt-0.5 text-[12.5px] text-slate-600 dark:text-slate-400">
-                  Submit online or via simulated offline Twilio SMS in English, Hindi, or Bengali. Phone numbers are masked automatically.
+                  Submit online or via simulated offline Twilio SMS in English, Hindi, or Bengali.
+                  Phone numbers are masked automatically.
                 </p>
               </div>
               <ShieldAlert className="w-6 h-6 text-[#E54D3D] shrink-0" aria-hidden="true" />
@@ -468,7 +479,10 @@ export function CitizenSosPortal({
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                 }`}
               >
-                <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Smartphone
+                  className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
                 <span>Offline SMS Gateway</span>
               </button>
             </div>
@@ -484,9 +498,13 @@ export function CitizenSosPortal({
                     className="rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-500/30 p-3.5 space-y-1.5"
                   >
                     <div className="flex items-center gap-2 text-[13px] font-bold text-emerald-900 dark:text-emerald-200">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <CheckCircle2
+                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
                       <span>
-                        Report Received &amp; Queued ({receipt.urgency} Priority · Ref #{receipt.id.slice(0, 8)})
+                        Report Received &amp; Queued ({receipt.urgency} Priority · Ref #
+                        {receipt.id.slice(0, 8)})
                       </span>
                     </div>
                     <p className="text-[12px] text-emerald-800 dark:text-emerald-300">
@@ -497,161 +515,167 @@ export function CitizenSosPortal({
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Location & 1-Tap GPS */}
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="sos-landmark-select"
-                    className="text-[12.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5"
-                  >
-                    <MapPin className="w-3.5 h-3.5 text-[#E54D3D]" aria-hidden="true" />
-                    <span>Your Block / Nearest Landmark</span>
-                  </label>
+                  {/* Location & 1-Tap GPS */}
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="sos-landmark-select"
+                        className="text-[12.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[#E54D3D]" aria-hidden="true" />
+                        <span>Your Block / Nearest Landmark</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleRequestGps}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 text-[11.5px] font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors"
+                      >
+                        <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Use My GPS</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <select
+                        id="sos-landmark-select"
+                        value={selectedLandmark}
+                        onChange={(e) => {
+                          setSelectedLandmark(e.target.value);
+                          setGpsCoords(null);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100"
+                      >
+                        {COASTAL_LANDMARKS.map((lm) => (
+                          <option key={lm.name} value={lm.name}>
+                            {lm.name} ({lm.block})
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        value={customLocation}
+                        onChange={(e) => setCustomLocation(e.target.value)}
+                        placeholder="Specific street, ward, or school (optional)"
+                        aria-label="Specific street, ward, or school"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                      />
+                    </div>
+
+                    {gpsStatus && (
+                      <p className="text-[11.5px] font-medium text-sky-800 dark:text-sky-300">
+                        {gpsStatus}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Quick Emergency Situation Presets */}
+                  <div className="space-y-1.5">
+                    <div className="text-[12px] font-semibold text-slate-600 dark:text-slate-400">
+                      Quick Situation Templates
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {HAZARD_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setMessageText(preset.template)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[12px] font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Message + Voice */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="sos-message-input"
+                        className="text-[12.5px] font-bold text-slate-800 dark:text-slate-200"
+                      >
+                        Describe Your Emergency (EN / HI / BN)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={toggleVoice}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
+                          listening
+                            ? "bg-[#E54D3D] text-white"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        }`}
+                      >
+                        {listening ? (
+                          <MicOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Mic className="w-3.5 h-3.5" />
+                        )}
+                        <span>{listening ? "Stop Mic" : "Speak SOS"}</span>
+                      </button>
+                    </div>
+
+                    <textarea
+                      id="sos-message-input"
+                      rows={3}
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder="Describe water level, people stranded, injuries, or needed rescue boat / medical help..."
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-[13.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E54D3D]/25"
+                    />
+                  </div>
+
+                  {/* People Count + Injury Check */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="sos-people-count"
+                        className="block text-[12px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                      >
+                        Number of People Needing Help
+                      </label>
+                      <input
+                        id="sos-people-count"
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={peopleCount}
+                        onChange={(e) => setPeopleCount(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100 tabular-nums"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 px-3.5 py-2.5 cursor-pointer self-end">
+                      <input
+                        type="checkbox"
+                        checked={hasInjury}
+                        onChange={(e) => setHasInjury(e.target.checked)}
+                        className="w-4 h-4 accent-[#E54D3D]"
+                      />
+                      <span className="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">
+                        Someone is injured / medical emergency
+                      </span>
+                    </label>
+                  </div>
+
+                  {formError && (
+                    <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-[12px] font-medium text-rose-800 dark:text-rose-200">
+                      <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
                   <button
-                    type="button"
-                    onClick={handleRequestGps}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 text-[11.5px] font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors"
+                    type="submit"
+                    disabled={submitting}
+                    data-testid="submit-citizen-sos-btn"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C62828] hover:bg-[#B71C1C] text-white font-display text-[14.5px] font-bold transition-colors disabled:opacity-50"
                   >
-                    <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Use My GPS</span>
+                    <Send className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {submitting ? "Sending SOS to Control Room..." : "Send SOS Alert Now"}
+                    </span>
                   </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <select
-                    id="sos-landmark-select"
-                    value={selectedLandmark}
-                    onChange={(e) => {
-                      setSelectedLandmark(e.target.value);
-                      setGpsCoords(null);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100"
-                  >
-                    {COASTAL_LANDMARKS.map((lm) => (
-                      <option key={lm.name} value={lm.name}>
-                        {lm.name} ({lm.block})
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={customLocation}
-                    onChange={(e) => setCustomLocation(e.target.value)}
-                    placeholder="Specific street, ward, or school (optional)"
-                    aria-label="Specific street, ward, or school"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
-                  />
-                </div>
-
-                {gpsStatus && (
-                  <p className="text-[11.5px] font-medium text-sky-800 dark:text-sky-300">
-                    {gpsStatus}
-                  </p>
-                )}
-              </div>
-
-              {/* Quick Emergency Situation Presets */}
-              <div className="space-y-1.5">
-                <div className="text-[12px] font-semibold text-slate-600 dark:text-slate-400">
-                  Quick Situation Templates
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {HAZARD_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setMessageText(preset.template)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-[12px] font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                    >
-                      + {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Message + Voice */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="sos-message-input"
-                    className="text-[12.5px] font-bold text-slate-800 dark:text-slate-200"
-                  >
-                    Describe Your Emergency (EN / HI / BN)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={toggleVoice}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
-                      listening
-                        ? "bg-[#E54D3D] text-white"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
-                    }`}
-                  >
-                    {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                    <span>{listening ? "Stop Mic" : "Speak SOS"}</span>
-                  </button>
-                </div>
-
-                <textarea
-                  id="sos-message-input"
-                  rows={3}
-                  value={messageText}
-                  onChange={(e) => setMessageText(e.target.value)}
-                  placeholder="Describe water level, people stranded, injuries, or needed rescue boat / medical help..."
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-[13.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E54D3D]/25"
-                />
-              </div>
-
-              {/* People Count + Injury Check */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="sos-people-count"
-                    className="block text-[12px] font-semibold text-slate-700 dark:text-slate-300 mb-1"
-                  >
-                    Number of People Needing Help
-                  </label>
-                  <input
-                    id="sos-people-count"
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={peopleCount}
-                    onChange={(e) => setPeopleCount(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100 tabular-nums"
-                  />
-                </div>
-                <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 px-3.5 py-2.5 cursor-pointer self-end">
-                  <input
-                    type="checkbox"
-                    checked={hasInjury}
-                    onChange={(e) => setHasInjury(e.target.checked)}
-                    className="w-4 h-4 accent-[#E54D3D]"
-                  />
-                  <span className="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">
-                    Someone is injured / medical emergency
-                  </span>
-                </label>
-              </div>
-
-              {formError && (
-                <div className="flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 px-3 py-2 text-[12px] font-medium text-rose-800 dark:text-rose-200">
-                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                data-testid="submit-citizen-sos-btn"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C62828] hover:bg-[#B71C1C] text-white font-display text-[14.5px] font-bold transition-colors disabled:opacity-50"
-              >
-                <Send className="w-4 h-4" aria-hidden="true" />
-                <span>{submitting ? "Sending SOS to Control Room..." : "Send SOS Alert Now"}</span>
-              </button>
-            </form>
+                </form>
               </>
             )}
           </section>
@@ -667,7 +691,10 @@ export function CitizenSosPortal({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Navigation className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <Navigation
+                    className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
                   <h2 className="font-display text-[15px] font-bold text-slate-900 dark:text-slate-100">
                     Nearest Open Relief Centers
                   </h2>
@@ -682,11 +709,11 @@ export function CitizenSosPortal({
                 {nearestLegs.map((leg) => {
                   const available = Math.max(
                     0,
-                    leg.resource.total_capacity - leg.resource.occupied_count
+                    leg.resource.total_capacity - leg.resource.occupied_count,
                   );
                   const pct = computeOccupancyPct(
                     leg.resource.occupied_count,
-                    leg.resource.total_capacity
+                    leg.resource.total_capacity,
                   );
                   return (
                     <div
@@ -784,7 +811,7 @@ export function CitizenSosPortal({
                           setMapsResult(res);
                         } catch (err) {
                           setMapsError(
-                            err instanceof Error ? err.message : "Could not check Google Maps."
+                            err instanceof Error ? err.message : "Could not check Google Maps.",
                           );
                         } finally {
                           setMapsLoading(false);
@@ -792,7 +819,9 @@ export function CitizenSosPortal({
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-500/30 px-2.5 py-1.5 text-[11.5px] font-semibold text-indigo-800 dark:text-indigo-200 transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                      {mapsLoading && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
+                      {mapsLoading && (
+                        <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                      )}
                       <span>{btn.label}</span>
                     </button>
                   ))}

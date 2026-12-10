@@ -15,10 +15,7 @@ import {
 } from "lucide-react";
 import type { IncidentCluster, SimulatedTwilioSmsResponse } from "../types/incident";
 import { submitSimulatedTwilioSms } from "../lib/api";
-import {
-  OFFLINE_SMS_PRESETS,
-  parseOfflineSmsPayload,
-} from "../utils/smsGateway";
+import { OFFLINE_SMS_PRESETS, parseOfflineSmsPayload } from "../utils/smsGateway";
 
 const OFFLINE_OUTBOX_KEY = "crisissense.offline_sms_outbox.v1";
 
@@ -47,7 +44,7 @@ function loadOfflineOutbox(): QueuedOfflineSms[] {
           typeof item.id === "string" &&
           typeof item.sender === "string" &&
           typeof item.body === "string" &&
-          typeof item.queued_at === "string"
+          typeof item.queued_at === "string",
       )
       .slice(0, 15);
   } catch {
@@ -77,7 +74,7 @@ export function SmsGatewaySimulator({ onSmsDelivered }: SmsGatewaySimulatorProps
   // Live zero-latency client-side parser preview as the user types or loads a preset
   const livePreview = useMemo(
     () => parseOfflineSmsPayload({ body: smsBody, from: senderPhone }),
-    [smsBody, senderPhone]
+    [smsBody, senderPhone],
   );
 
   const handleQueueOrSend = async (e: React.FormEvent) => {
@@ -159,7 +156,8 @@ export function SmsGatewaySimulator({ onSmsDelivered }: SmsGatewaySimulatorProps
           <div className="flex items-center gap-2 min-w-0">
             <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-display text-[12.5px] font-bold truncate">
-              Simulated Twilio SMS · <span className="font-mono text-emerald-300">+91-1800-SOS-SIM</span>
+              Simulated Twilio SMS ·{" "}
+              <span className="font-mono text-emerald-300">+91-1800-SOS-SIM</span>
             </span>
           </div>
           <button
@@ -182,7 +180,11 @@ export function SmsGatewaySimulator({ onSmsDelivered }: SmsGatewaySimulatorProps
           </button>
         </div>
         <p className="text-[11.5px] text-slate-300 leading-relaxed">
-          Simulates Twilio Programmable Messaging (<code className="font-mono text-sky-300">POST /api/webhooks/twilio-sms</code>) for zero-data areas. Supports natural EN/HI/BN SMS or compact keypad syntax (<code className="font-mono text-amber-300">SOS HALDIA P:6 INJ:Y NEED:BOAT</code>). Sender numbers are automatically masked before storage.
+          Simulates Twilio Programmable Messaging (
+          <code className="font-mono text-sky-300">POST /api/webhooks/twilio-sms</code>) for
+          zero-data areas. Supports natural EN/HI/BN SMS or compact keypad syntax (
+          <code className="font-mono text-amber-300">SOS HALDIA P:6 INJ:Y NEED:BOAT</code>). Sender
+          numbers are automatically masked before storage.
         </p>
       </div>
 
@@ -410,7 +412,10 @@ export function SmsGatewaySimulator({ onSmsDelivered }: SmsGatewaySimulatorProps
       {receipts.length > 0 && (
         <div data-testid="sms-delivery-receipts" className="space-y-2.5 pt-1">
           <div className="text-[12px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <CheckCircle2
+              className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+              aria-hidden="true"
+            />
             <span>Parsed SMS Receipts &amp; Twilio Auto-Replies ({receipts.length})</span>
           </div>
           {receipts.map((rec) => {

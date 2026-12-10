@@ -1,17 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  canAttemptDuplicateMerge,
-  evaluateDuplicateMerge,
-} from "../src/server/prompts/v1/deduper";
+import { canAttemptDuplicateMerge, evaluateDuplicateMerge } from "../src/server/prompts/v1/deduper";
 
 test("strictly prohibits merging when location or location_evidence is null", () => {
   assert.equal(
     canAttemptDuplicateMerge(
       { location: null, location_evidence: null },
-      { location: null, location_evidence: null }
+      { location: null, location_evidence: null },
     ),
-    false
+    false,
   );
 
   const decision = evaluateDuplicateMerge(
@@ -30,7 +27,7 @@ test("strictly prohibits merging when location or location_evidence is null", ()
         headline: "paani chhat tak aa gaya hai 3 bacche phase hain jaldi madad bhejo",
         created_at: new Date().toISOString(),
       },
-    ]
+    ],
   );
 
   assert.equal(decision.should_merge, false);
@@ -54,7 +51,7 @@ test("merges duplicate flood reports sharing verified Durgachak Sector B school 
         headline: "4 jon atke achi, dadu hurt near Durgachak Sector B school",
         created_at: new Date().toISOString(),
       },
-    ]
+    ],
   );
 
   assert.equal(decision.should_merge, true);

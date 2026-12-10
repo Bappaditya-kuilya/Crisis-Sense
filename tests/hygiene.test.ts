@@ -44,27 +44,26 @@ test("static security hygiene: zero raw HTML sinks, zero hardcoded secrets, zero
     assert.equal(
       /dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write\s*\(/.test(content),
       false,
-      `Prohibited raw HTML sink found in ${rel}`
+      `Prohibited raw HTML sink found in ${rel}`,
     );
 
     assert.equal(
       /AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}/.test(content),
       false,
-      `Hardcoded credential pattern detected in ${rel}`
+      `Hardcoded credential pattern detected in ${rel}`,
     );
 
-    const isClientFile =
-      rel !== "server.ts" && !rel.startsWith(`src${path.sep}server${path.sep}`);
+    const isClientFile = rel !== "server.ts" && !rel.startsWith(`src${path.sep}server${path.sep}`);
     if (isClientFile) {
       assert.equal(
         /@google\/genai/.test(content),
         false,
-        `Client file ${rel} must never import @google/genai`
+        `Client file ${rel} must never import @google/genai`,
       );
       assert.equal(
         /GEMINI_API_KEY/.test(content),
         false,
-        `Client file ${rel} must never reference GEMINI_API_KEY`
+        `Client file ${rel} must never reference GEMINI_API_KEY`,
       );
     }
   }
@@ -84,11 +83,23 @@ test("versioned prompt documentation, CI workflow, Dockerfile, lockfile, SQLite 
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "bun.lock")), false);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/csp.ts")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/operatorAuth.ts")), true);
-  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/visionStage.ts")), true);
-  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/llmStages.ts")), true);
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/visionStage.ts")),
+    true,
+  );
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/llmStages.ts")),
+    true,
+  );
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/hooks/useOperatorAuth.ts")), true);
-  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/hooks/useSimulationReplay.ts")), true);
-  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/components/ActiveWorkspace.tsx")), true);
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), "src/hooks/useSimulationReplay.ts")),
+    true,
+  );
+  assert.equal(
+    fs.existsSync(path.resolve(process.cwd(), "src/components/ActiveWorkspace.tsx")),
+    true,
+  );
 
   const gitignore = fs.readFileSync(path.resolve(process.cwd(), ".gitignore"), "utf8");
   assert.match(gitignore, /\*\.sqlite/);

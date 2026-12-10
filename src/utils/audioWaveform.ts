@@ -8,7 +8,7 @@ export const MIN_BAR_LEVEL = 0.08;
  */
 export function computeWaveformBarsFromFrequencyData(
   frequencyData: Uint8Array,
-  barCount = DEFAULT_WAVEFORM_BARS
+  barCount = DEFAULT_WAVEFORM_BARS,
 ): number[] {
   const safeCount = Math.max(4, Math.floor(barCount));
   if (!frequencyData || frequencyData.length === 0) {
@@ -39,7 +39,7 @@ export function computeWaveformBarsFromFrequencyData(
     const distFromCenter = Math.abs(idx - center);
     const halfIdx = Math.min(
       halfLevels.length - 1,
-      Math.floor((distFromCenter / Math.max(1, center)) * halfLevels.length)
+      Math.floor((distFromCenter / Math.max(1, center)) * halfLevels.length),
     );
     bars[idx] = halfLevels[halfIdx];
   }
@@ -53,7 +53,7 @@ export function computeWaveformBarsFromFrequencyData(
 export function computeSyntheticVoiceBars(
   elapsedMs: number,
   barCount = DEFAULT_WAVEFORM_BARS,
-  speechBoost = 0
+  speechBoost = 0,
 ): number[] {
   const safeCount = Math.max(4, Math.floor(barCount));
   const t = elapsedMs / 1000;
@@ -72,8 +72,7 @@ export function computeSyntheticVoiceBars(
     const waveC = 0.5 + 0.5 * Math.sin(t * 4.1 + i * 0.22);
     const blended = 0.45 * waveA + 0.35 * waveB + 0.2 * waveC;
     const raw =
-      envelope * (0.16 + 0.74 * cadence * Math.pow(blended, 0.85)) +
-      clampedBoost * envelope * 0.24;
+      envelope * (0.16 + 0.74 * cadence * Math.pow(blended, 0.85)) + clampedBoost * envelope * 0.24;
     return Math.max(MIN_BAR_LEVEL, Math.min(1, Number(raw.toFixed(4))));
   });
 }
@@ -85,7 +84,7 @@ export function smoothWaveformBars(
   previous: readonly number[],
   target: readonly number[],
   attack = 0.48,
-  release = 0.22
+  release = 0.22,
 ): number[] {
   return target.map((nextVal, i) => {
     const prevVal = previous[i] ?? MIN_BAR_LEVEL;

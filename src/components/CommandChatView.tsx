@@ -101,7 +101,9 @@ function loadStoredThreads(): ThreadMap {
     if (!raw) return EMPTY_THREADS;
     const parsed = JSON.parse(raw) as Partial<ThreadMap>;
     return {
-      command_advisor: Array.isArray(parsed.command_advisor) ? parsed.command_advisor.slice(-24) : [],
+      command_advisor: Array.isArray(parsed.command_advisor)
+        ? parsed.command_advisor.slice(-24)
+        : [],
       advisory_drafter: Array.isArray(parsed.advisory_drafter)
         ? parsed.advisory_drafter.slice(-24)
         : [],
@@ -122,7 +124,10 @@ function renderInlineTokens(line: string, keyPrefix: string): React.ReactNode[] 
   return parts.map((segment, idx) => {
     if (segment.startsWith("**") && segment.endsWith("**") && segment.length > 4) {
       return (
-        <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-slate-950 dark:text-white">
+        <strong
+          key={`${keyPrefix}-b-${idx}`}
+          className="font-semibold text-slate-950 dark:text-white"
+        >
           {segment.slice(2, -2)}
         </strong>
       );
@@ -189,11 +194,7 @@ interface CommandChatViewProps {
   geminiConnected: boolean;
 }
 
-export function CommandChatView({
-  stats,
-  resources,
-  geminiConnected,
-}: CommandChatViewProps) {
+export function CommandChatView({ stats, resources, geminiConnected }: CommandChatViewProps) {
   const [persona, setPersona] = useState<CommandChatRole>("command_advisor");
   const [selectedModel, setSelectedModel] = useState<CommandChatModel>("gemini-4-hydrogen");
   const [threads, setThreads] = useState<ThreadMap>(() => loadStoredThreads());
@@ -207,13 +208,13 @@ export function CommandChatView({
 
   const activePersonaMeta = useMemo(
     () => PERSONA_LIST.find((p) => p.id === persona) ?? PERSONA_LIST[0],
-    [persona]
+    [persona],
   );
 
   const activeMessages = threads[persona];
   const openShelterCount = useMemo(
     () => resources.filter((r) => r.type === "shelter" && r.status !== "Full").length,
-    [resources]
+    [resources],
   );
 
   useEffect(() => {
@@ -307,7 +308,7 @@ export function CommandChatView({
           setThreads((prev) => ({
             ...prev,
             [persona]: prev[persona].map((item) =>
-              item.id === modelMsgId ? { ...item, text: item.text + delta } : item
+              item.id === modelMsgId ? { ...item, text: item.text + delta } : item,
             ),
           }));
         },
@@ -324,7 +325,7 @@ export function CommandChatView({
                 timestamp: result.responded_at,
                 piiMaskedCount: result.pii_masked_count,
               }
-            : item
+            : item,
         ),
       }));
     } catch (err) {
@@ -333,7 +334,7 @@ export function CommandChatView({
         setThreads((prev) => ({
           ...prev,
           [persona]: prev[persona].filter(
-            (item) => !(item.id === modelMsgId && item.text.trim().length === 0)
+            (item) => !(item.id === modelMsgId && item.text.trim().length === 0),
           ),
         }));
       } else {
@@ -342,9 +343,7 @@ export function CommandChatView({
           [persona]: prev[persona].filter((item) => item.id !== modelMsgId),
         }));
         setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : "Unable to complete Gemini chat turn. Please retry."
+          err instanceof Error ? err.message : "Unable to complete Gemini chat turn. Please retry.",
         );
       }
     } finally {
@@ -393,9 +392,14 @@ export function CommandChatView({
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <div className="rounded-xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-slate-800 px-3 py-1.5 font-mono text-slate-700 dark:text-slate-300 tabular-nums">
             <span className="text-rose-600 dark:text-rose-400 font-bold">{stats.critical}</span> P0
-            · <span className="text-amber-600 dark:text-amber-400 font-bold">{stats.needs_verification}</span>{" "}
+            ·{" "}
+            <span className="text-amber-600 dark:text-amber-400 font-bold">
+              {stats.needs_verification}
+            </span>{" "}
             unverified ·{" "}
-            <span className="text-emerald-600 dark:text-emerald-400 font-bold">{openShelterCount}</span>{" "}
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+              {openShelterCount}
+            </span>{" "}
             open shelters
           </div>
           <div
@@ -443,7 +447,9 @@ export function CommandChatView({
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="font-display text-[13.5px] font-bold truncate">{item.title}</span>
+                  <span className="font-display text-[13.5px] font-bold truncate">
+                    {item.title}
+                  </span>
                 </div>
                 <span
                   className={`font-mono text-[10.5px] px-1.5 py-0.5 rounded shrink-0 ${
@@ -480,7 +486,8 @@ export function CommandChatView({
                 {activePersonaMeta.title}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Multi-turn memory active ({activeMessages.length} messages) · Auto PII masking enabled
+                Multi-turn memory active ({activeMessages.length} messages) · Auto PII masking
+                enabled
               </div>
             </div>
           </div>
@@ -613,7 +620,7 @@ export function CommandChatView({
                       }`}
                     >
                       <span className="font-mono">
-                        {isUser ? "Operator" : msg.model ?? selectedModel} ·{" "}
+                        {isUser ? "Operator" : (msg.model ?? selectedModel)} ·{" "}
                         {new Date(msg.timestamp).toLocaleTimeString("en-GB", {
                           hour: "2-digit",
                           minute: "2-digit",

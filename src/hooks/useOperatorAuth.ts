@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type {
-  LiveReliefResource,
-  PublicAdvisory,
-  RescueUnit,
-} from "../types/incident";
+import type { LiveReliefResource, PublicAdvisory, RescueUnit } from "../types/incident";
 import type { OperatorAuditCloudEntry } from "../lib/firebase";
 
 export type OperatorCloudActionType =
@@ -81,9 +77,7 @@ export function useOperatorAuth(onError: (message: string) => void) {
       const fb = await loadFirebaseModule();
       await fb.signInOperatorWithGoogle();
     } catch (err) {
-      onError(
-        err instanceof Error ? err.message : "Google Sign-In was cancelled or blocked."
-      );
+      onError(err instanceof Error ? err.message : "Google Sign-In was cancelled or blocked.");
     }
   }, [onError]);
 
@@ -98,7 +92,7 @@ export function useOperatorAuth(onError: (message: string) => void) {
         .then((fb) => fb.logOperatorActionToCloud(entry))
         .catch(() => {});
     },
-    []
+    [],
   );
 
   const syncAdvisory = useCallback((advisory: PublicAdvisory) => {
@@ -136,7 +130,7 @@ export function useOperatorAuth(onError: (message: string) => void) {
             .slice(0, 2)
             .toUpperCase()
         : "OP",
-    [operatorUser?.displayName]
+    [operatorUser?.displayName],
   );
 
   // Callers use this object in useCallback/useEffect dependency arrays — returning
@@ -169,6 +163,6 @@ export function useOperatorAuth(onError: (message: string) => void) {
       syncAdvisoryToggle,
       syncResource,
       syncUnit,
-    ]
+    ],
   );
 }

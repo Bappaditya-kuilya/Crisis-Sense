@@ -1,15 +1,6 @@
 import { useId } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import {
-  ArrowRight,
-  Clock,
-  Layers,
-  MapPin,
-  Plus,
-  Search,
-  ShieldAlert,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Clock, Layers, MapPin, Plus, Search, ShieldAlert, Users } from "lucide-react";
 import {
   priorityCodeForUrgency,
   type IncidentCluster,
@@ -119,12 +110,7 @@ export function IncidentQueue({
     { key: "Merged", label: t.mergedOnly, count: stats.merged_clusters },
   ];
 
-  const { filtered, visibleItems } = filterIncidentClusters(
-    clusters,
-    filter,
-    searchQuery,
-    compact
-  );
+  const { filtered, visibleItems } = filterIncidentClusters(clusters, filter, searchQuery, compact);
 
   return (
     <LayoutGroup id={layoutGroupId}>
@@ -137,7 +123,10 @@ export function IncidentQueue({
         {/* Card Header */}
         <div className="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Layers className="w-[18px] h-[18px] text-slate-800 dark:text-slate-200 shrink-0" aria-hidden="true" />
+            <Layers
+              className="w-[18px] h-[18px] text-slate-800 dark:text-slate-200 shrink-0"
+              aria-hidden="true"
+            />
             <h2 className="font-display text-[17px] font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               {t.incidentQueue}
             </h2>
@@ -153,32 +142,32 @@ export function IncidentQueue({
             </motion.span>
           </div>
 
-        <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-          <div className="relative flex-1 sm:w-56">
-            <Search
-              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              aria-label={t.searchPlaceholder}
-              className="w-full pl-9 pr-3 py-1.5 text-[13px] rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-400/20 focus:border-slate-400 dark:focus:border-slate-500"
-            />
-          </div>
+          <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="relative flex-1 sm:w-56">
+              <Search
+                className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchPlaceholder}
+                className="w-full pl-9 pr-3 py-1.5 text-[13px] rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-400/20 focus:border-slate-400 dark:focus:border-slate-500"
+              />
+            </div>
 
-          <button
-            type="button"
-            onClick={onOpenNewReport}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121720] dark:bg-[#E54D3D] text-white text-[12.5px] font-medium hover:bg-slate-800 dark:hover:bg-[#CF3C2D] transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.newReport}</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenNewReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121720] dark:bg-[#E54D3D] text-white text-[12.5px] font-medium hover:bg-slate-800 dark:hover:bg-[#CF3C2D] transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.newReport}</span>
+            </button>
+          </div>
         </div>
-      </div>
 
         {/* Filter Tabs with Framer Motion Shared-Element Active Pill */}
         <div
@@ -308,7 +297,11 @@ export function IncidentQueue({
                     exit={
                       prefersReducedMotion
                         ? { opacity: 0 }
-                        : { opacity: 0, scale: 0.985, transition: { duration: 0.15, ease: "easeOut" } }
+                        : {
+                            opacity: 0,
+                            scale: 0.985,
+                            transition: { duration: 0.15, ease: "easeOut" },
+                          }
                     }
                     transition={{
                       layout: animCfg.layoutTransition,
@@ -324,131 +317,189 @@ export function IncidentQueue({
                     data-row-urgency={cluster.urgency}
                     className={`px-4 sm:px-5 py-3.5 transition-colors ${style.rowBg}`}
                   >
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3.5">
-                  {/* Left P0/P1/P2/P3 Priority Tile */}
-                  <div
-                    className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 ${style.tileBg}`}
-                  >
-                    <span
-                      className={`font-display text-[15px] font-extrabold leading-none tabular-nums ${style.tileText}`}
-                    >
-                      {code}
-                    </span>
-                    <span className={`mt-1 text-[10.5px] font-semibold leading-none ${style.tileText}`}>
-                      {t[cluster.urgency.toLowerCase() as "critical" | "high" | "medium" | "low"]}
-                    </span>
-                  </div>
-
-                  {/* Center Main Summary & Metadata */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-display text-[14.5px] font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
-                        {cluster.headline}
-                      </h3>
-                    </div>
-
-                    {/* Clean Unboxed Typographic Metadata */}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-slate-600 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                        {cluster.location ? (
-                          <span>{cluster.location}</span>
-                        ) : (
-                          <span className="text-amber-700 dark:text-amber-400 font-semibold">{t.unknownLocation}</span>
-                        )}
-                      </span>
-                      <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 tabular-nums text-slate-500 dark:text-slate-400">
-                        <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                        {relativeTimeLabel(cluster.created_at)}
-                      </span>
-                      {cluster.people_count !== null && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1 tabular-nums text-slate-700 dark:text-slate-200">
-                            <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                            {cluster.people_count} {t.people}
-                          </span>
-                        </>
-                      )}
-                      {cluster.injuries && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#DC2626] dark:text-rose-400">{cluster.injuries}</span>
-                        </>
-                      )}
-                      {cluster.report_count > 1 && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                          <span className="font-mono text-[11.5px] font-semibold text-indigo-700 dark:text-indigo-400 tabular-nums">
-                            {cluster.report_count} {t.mergedReports}
-                          </span>
-                        </>
-                      )}
-                      {cluster.audit.pii_entities_masked > 0 && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                            {cluster.audit.pii_entities_masked} PII masked
-                          </span>
-                        </>
-                      )}
-                      {cluster.audit.pipeline_mode === "deterministic-fallback" && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                          <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                            Fallback Mode
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Explainable Reason (Always Visible) */}
-                    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[12px] text-slate-600 dark:text-slate-300">
-                      <span className={`font-mono font-semibold tabular-nums ${style.confText}`}>
-                        {t.confidence}: {cluster.confidence.toFixed(2)}
-                      </span>
-                      <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                      <span className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                        <strong className="font-medium text-slate-800 dark:text-slate-100">{t.reason}:</strong>{" "}
-                        {cluster.reason}
-                      </span>
-                    </div>
-
-                    {needsVerify && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-800 dark:text-amber-300">
-                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                        <span>
-                          {t.needsVerification}
-                          {cluster.verification_reasons[0] ? ` — ${cluster.verification_reasons[0]}` : ""}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3.5">
+                      {/* Left P0/P1/P2/P3 Priority Tile */}
+                      <div
+                        className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 ${style.tileBg}`}
+                      >
+                        <span
+                          className={`font-display text-[15px] font-extrabold leading-none tabular-nums ${style.tileText}`}
+                        >
+                          {code}
+                        </span>
+                        <span
+                          className={`mt-1 text-[10.5px] font-semibold leading-none ${style.tileText}`}
+                        >
+                          {
+                            t[
+                              cluster.urgency.toLowerCase() as
+                                "critical" | "high" | "medium" | "low"
+                            ]
+                          }
                         </span>
                       </div>
-                    )}
-                  </div>
 
-                  {/* Right Documentary Thumbnail + Action CTA */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <img
-                      src={THUMBNAILS[cluster.thumbnail_kind]}
-                      alt={`Field reference for ${cluster.location ?? "unlocated incident"}`}
-                      referrerPolicy="no-referrer"
-                      className="hidden md:block w-[72px] h-[52px] rounded-xl object-cover border border-slate-200/80 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onSelectCluster(cluster)}
-                      aria-label={`${actionLabel} incident ${cluster.headline.slice(0, 40)}`}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                        needsVerify || cluster.urgency === "Critical"
-                          ? "bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white"
-                          : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
-                      }`}
-                    >
-                      <span>{actionLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                      {/* Center Main Summary & Metadata */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-display text-[14.5px] font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                            {cluster.headline}
+                          </h3>
+                        </div>
+
+                        {/* Clean Unboxed Typographic Metadata */}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-slate-600 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
+                            <MapPin
+                              className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {cluster.location ? (
+                              <span>{cluster.location}</span>
+                            ) : (
+                              <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                                {t.unknownLocation}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums text-slate-500 dark:text-slate-400">
+                            <Clock
+                              className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {relativeTimeLabel(cluster.created_at)}
+                          </span>
+                          {cluster.people_count !== null && (
+                            <>
+                              <span
+                                className="text-slate-300 dark:text-slate-600"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <span className="inline-flex items-center gap-1 tabular-nums text-slate-700 dark:text-slate-200">
+                                <Users
+                                  className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                {cluster.people_count} {t.people}
+                              </span>
+                            </>
+                          )}
+                          {cluster.injuries && (
+                            <>
+                              <span
+                                className="text-slate-300 dark:text-slate-600"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <span className="font-semibold text-[#DC2626] dark:text-rose-400">
+                                {cluster.injuries}
+                              </span>
+                            </>
+                          )}
+                          {cluster.report_count > 1 && (
+                            <>
+                              <span
+                                className="text-slate-300 dark:text-slate-600"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <span className="font-mono text-[11.5px] font-semibold text-indigo-700 dark:text-indigo-400 tabular-nums">
+                                {cluster.report_count} {t.mergedReports}
+                              </span>
+                            </>
+                          )}
+                          {cluster.audit.pii_entities_masked > 0 && (
+                            <>
+                              <span
+                                className="text-slate-300 dark:text-slate-600"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {cluster.audit.pii_entities_masked} PII masked
+                              </span>
+                            </>
+                          )}
+                          {cluster.audit.pipeline_mode === "deterministic-fallback" && (
+                            <>
+                              <span
+                                className="text-slate-300 dark:text-slate-600"
+                                aria-hidden="true"
+                              >
+                                ·
+                              </span>
+                              <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                Fallback Mode
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Explainable Reason (Always Visible) */}
+                        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[12px] text-slate-600 dark:text-slate-300">
+                          <span
+                            className={`font-mono font-semibold tabular-nums ${style.confText}`}
+                          >
+                            {t.confidence}: {cluster.confidence.toFixed(2)}
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <strong className="font-medium text-slate-800 dark:text-slate-100">
+                              {t.reason}:
+                            </strong>{" "}
+                            {cluster.reason}
+                          </span>
+                        </div>
+
+                        {needsVerify && (
+                          <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-800 dark:text-amber-300">
+                            <ShieldAlert
+                              className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {t.needsVerification}
+                              {cluster.verification_reasons[0]
+                                ? ` — ${cluster.verification_reasons[0]}`
+                                : ""}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right Documentary Thumbnail + Action CTA */}
+                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <img
+                          src={THUMBNAILS[cluster.thumbnail_kind]}
+                          alt={`Field reference for ${cluster.location ?? "unlocated incident"}`}
+                          referrerPolicy="no-referrer"
+                          className="hidden md:block w-[72px] h-[52px] rounded-xl object-cover border border-slate-200/80 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onSelectCluster(cluster)}
+                          aria-label={`${actionLabel} incident ${cluster.headline.slice(0, 40)}`}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                            needsVerify || cluster.urgency === "Critical"
+                              ? "bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-white"
+                              : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700"
+                          }`}
+                        >
+                          <span>{actionLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
                   </motion.article>
                 );
               })

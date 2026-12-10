@@ -98,13 +98,7 @@ export interface OperatorFieldDiff {
 export interface OperatorActionRecord {
   id: string;
   action_type:
-    | "confirm"
-    | "edit"
-    | "reject"
-    | "resolve"
-    | "reopen"
-    | "approve_plan"
-    | "revoke_plan";
+    "confirm" | "edit" | "reject" | "resolve" | "reopen" | "approve_plan" | "revoke_plan";
   note: string;
   diffs?: OperatorFieldDiff[];
   created_at: string;
@@ -277,11 +271,7 @@ export const ApprovePlanSchema = z.object({
   operator_note: z.string().max(300).optional(),
 });
 
-export const AdvisorySeveritySchema = z.enum([
-  "Red Evacuation",
-  "Orange Warning",
-  "Amber Watch",
-]);
+export const AdvisorySeveritySchema = z.enum(["Red Evacuation", "Orange Warning", "Amber Watch"]);
 export type AdvisorySeverity = z.infer<typeof AdvisorySeveritySchema>;
 
 export interface PublicAdvisory {
@@ -315,11 +305,7 @@ export const ToggleAdvisorySchema = z.object({
   active: z.boolean(),
 });
 
-export type LiveResourceOperationalStatus =
-  | "Operational"
-  | "Near Capacity"
-  | "Full"
-  | "Standby";
+export type LiveResourceOperationalStatus = "Operational" | "Near Capacity" | "Full" | "Standby";
 
 export interface LiveReliefResource {
   id: string;
@@ -543,17 +529,15 @@ export function isMapEligibleIncident(
   cluster: Pick<
     IncidentCluster,
     "location" | "location_verified" | "verification_status" | "lat" | "lng"
-  >
+  >,
 ): boolean {
   return (
     cluster.location !== null &&
     cluster.location_verified === true &&
-    (cluster.verification_status === "confirmed" ||
-      cluster.verification_status === "edited") &&
+    (cluster.verification_status === "confirmed" || cluster.verification_status === "edited") &&
     typeof cluster.lat === "number" &&
     Number.isFinite(cluster.lat) &&
     typeof cluster.lng === "number" &&
     Number.isFinite(cluster.lng)
   );
 }
-

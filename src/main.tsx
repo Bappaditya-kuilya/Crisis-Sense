@@ -28,5 +28,5 @@ if (typeof window !== "undefined") {
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <App />
-  </ErrorBoundary>
+  </ErrorBoundary>,
 );

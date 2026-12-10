@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { CheckCircle2, History, Play, ShieldCheck, XCircle } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { EvalBenchmarkSummary, Urgency } from "../types/incident";
 import type { HealthResponse } from "../lib/api";
 import type { UiDictionary } from "../i18n/translations";
@@ -18,10 +10,7 @@ interface TrustAnalyticsViewProps {
   geminiConnected: boolean;
   promptRegistry?: HealthResponse["prompt_registry"];
   activeModel?: string;
-  onRunBenchmark: (
-    mode: "gemini" | "fallback",
-    split?: "dev" | "heldout" | "all"
-  ) => Promise<void>;
+  onRunBenchmark: (mode: "gemini" | "fallback", split?: "dev" | "heldout" | "all") => Promise<void>;
   t: UiDictionary;
 }
 
@@ -107,7 +96,8 @@ export function TrustAnalyticsView({
             {t.trustPanel} &amp; Reliability Benchmark
           </h1>
           <p className="mt-1 text-[13.5px] text-slate-600 dark:text-slate-400">
-            Audits CrisisSense across {totalCases} multilingual (English, Hindi, Bengali, Code-Mixed), missing-location, prank, and prompt-injection test cases.
+            Audits CrisisSense across {totalCases} multilingual (English, Hindi, Bengali,
+            Code-Mixed), missing-location, prank, and prompt-injection test cases.
           </p>
         </div>
 
@@ -155,7 +145,10 @@ export function TrustAnalyticsView({
               onClick={() => handleRun("gemini")}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-[13px] font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
             >
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <ShieldCheck
+                className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                aria-hidden="true"
+              />
               <span>Run Live Gemini Eval</span>
             </button>
           )}
@@ -169,7 +162,9 @@ export function TrustAnalyticsView({
             key={m.label}
             className="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs"
           >
-            <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{m.label}</div>
+            <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              {m.label}
+            </div>
             <div className={`mt-1.5 font-display text-2xl font-extrabold tabular-nums ${m.accent}`}>
               {m.value}
             </div>
@@ -215,7 +210,9 @@ export function TrustAnalyticsView({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {URGENCY_ORDER.map((exp) => (
                   <tr key={exp}>
-                    <td className="py-2.5 pr-3 font-semibold text-slate-800 dark:text-slate-200">{exp}</td>
+                    <td className="py-2.5 pr-3 font-semibold text-slate-800 dark:text-slate-200">
+                      {exp}
+                    </td>
                     {URGENCY_ORDER.map((pred) => {
                       const val = matrix?.[exp]?.[pred] ?? 0;
                       const isDiag = exp === pred;
@@ -275,7 +272,9 @@ export function TrustAnalyticsView({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {(evalSummary?.language_breakdown ?? []).map((row) => (
                   <tr key={row.language}>
-                    <td className="py-2.5 font-semibold text-slate-900 dark:text-slate-100">{row.language}</td>
+                    <td className="py-2.5 font-semibold text-slate-900 dark:text-slate-100">
+                      {row.language}
+                    </td>
                     <td className="py-2.5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                       {row.total}
                     </td>
@@ -318,7 +317,12 @@ export function TrustAnalyticsView({
               data={evalSummary?.category_breakdown ?? []}
               margin={{ top: 10, right: 16, left: 0, bottom: 8 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" strokeOpacity={0.22} vertical={false} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#94A3B8"
+                strokeOpacity={0.22}
+                vertical={false}
+              />
               <XAxis dataKey="category" tick={{ fontSize: 12, fill: "#64748B" }} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: "#64748B" }} unit="%" />
               <Tooltip
@@ -375,7 +379,10 @@ export function TrustAnalyticsView({
                     <td className="px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
                       {c.category}
                     </td>
-                    <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300 max-w-md truncate" title={c.message}>
+                    <td
+                      className="px-4 py-2.5 text-slate-700 dark:text-slate-300 max-w-md truncate"
+                      title={c.message}
+                    >
                       {c.message}
                     </td>
                     <td className="px-4 py-2.5 font-mono text-[11.5px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
@@ -435,11 +442,14 @@ export function TrustAnalyticsView({
               <History className="w-4 h-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
               <div>
                 <h2 className="font-display text-[15.5px] font-bold text-slate-900 dark:text-slate-100">
-                  Prompt Registry ({promptRegistry.active_release}) — Active &amp; Deprecated Versions
+                  Prompt Registry ({promptRegistry.active_release}) — Active &amp; Deprecated
+                  Versions
                 </h2>
                 <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                  Default Model: <span className="font-mono">{activeModel ?? "gemini-4-hydrogen"}</span> · Every
-                  pipeline step stamps <span className="font-mono">agent@version</span> into the audit log.
+                  Default Model:{" "}
+                  <span className="font-mono">{activeModel ?? "gemini-4-hydrogen"}</span> · Every
+                  pipeline step stamps <span className="font-mono">agent@version</span> into the
+                  audit log.
                 </p>
               </div>
             </div>

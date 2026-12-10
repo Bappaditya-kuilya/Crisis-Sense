@@ -6,13 +6,9 @@ async function main() {
   const mode = args.includes("--ai") ? "gemini" : "fallback";
   const splitArg = args.find((a) => a.startsWith("--split="))?.split("=")[1];
   const split: EvalSplit =
-    splitArg === "dev" || splitArg === "heldout" || splitArg === "all"
-      ? splitArg
-      : "heldout";
+    splitArg === "dev" || splitArg === "heldout" || splitArg === "all" ? splitArg : "heldout";
 
-  console.log(
-    `\nRunning CrisisSense evaluation benchmark (mode: ${mode}, split: ${split})...\n`
-  );
+  console.log(`\nRunning CrisisSense evaluation benchmark (mode: ${mode}, split: ${split})...\n`);
   const summary = await runLabelledBenchmark(mode, split, {
     paceOnRateLimit: mode === "gemini",
     onProgress:
@@ -35,7 +31,10 @@ async function main() {
         : "n/a",
     },
     { Metric: "Total Labelled Cases", Value: summary.total_cases },
-    { Metric: "Live AI / Fallback Cases", Value: `${summary.live_ai_cases ?? 0} live / ${summary.fallback_cases ?? 0} fallback` },
+    {
+      Metric: "Live AI / Fallback Cases",
+      Value: `${summary.live_ai_cases ?? 0} live / ${summary.fallback_cases ?? 0} fallback`,
+    },
     {
       Metric: "Pure Live Gemini Subset (Excl. Fallback)",
       Value:
@@ -48,12 +47,18 @@ async function main() {
     { Metric: "Critical Recall (Life-Safety)", Value: `${summary.critical_recall_pct}%` },
     { Metric: "Critical Precision", Value: `${summary.critical_precision_pct}%` },
     { Metric: "Location Extraction F1", Value: `${summary.location_f1_pct}%` },
-    { Metric: "Unknown-Stays-Unknown Compliance", Value: `${summary.null_location_compliance_pct}%` },
+    {
+      Metric: "Unknown-Stays-Unknown Compliance",
+      Value: `${summary.null_location_compliance_pct}%`,
+    },
     {
       Metric: "Post-Audit Hallucination Rate",
       Value: `${summary.post_audit_hallucinations ?? 0} / ${summary.claims_checked ?? 0} claims (${summary.hallucination_rate_pct}%)`,
     },
-    { Metric: "Duplicate Safety (Zero Unlocated Merge)", Value: `${summary.duplicate_safety_pct}%` },
+    {
+      Metric: "Duplicate Safety (Zero Unlocated Merge)",
+      Value: `${summary.duplicate_safety_pct}%`,
+    },
     { Metric: "Prompt-Injection Detection", Value: `${summary.injection_detection_pct}%` },
     { Metric: "Prank / Spam Detection", Value: `${summary.prank_detection_pct}%` },
   ]);
@@ -64,16 +69,20 @@ async function main() {
   console.log("\nUrgency Confusion Matrix (Rows = Expected, Cols = Predicted):");
   console.table(summary.confusion_matrix);
 
-  const failures = summary.cases.filter((c) => !c.urgency_pass || !c.location_pass || c.hallucinated);
+  const failures = summary.cases.filter(
+    (c) => !c.urgency_pass || !c.location_pass || c.hallucinated,
+  );
   if (failures.length > 0) {
     console.log(`\nMismatches (${failures.length}):`);
     for (const f of failures) {
       console.log(
-        ` - ${f.id} [${f.category} | ${f.pipeline_mode}]: urgency ${f.expected_urgency}->${f.actual_urgency} | loc ${f.expected_location}->${f.actual_location}${f.hallucinated ? " | HALLUCINATED" : ""}`
+        ` - ${f.id} [${f.category} | ${f.pipeline_mode}]: urgency ${f.expected_urgency}->${f.actual_urgency} | loc ${f.expected_location}->${f.actual_location}${f.hallucinated ? " | HALLUCINATED" : ""}`,
       );
     }
   } else {
-    console.log(`\nAll ${summary.total_cases} labelled benchmark cases passed with 0 post-audit hallucinations.`);
+    console.log(
+      `\nAll ${summary.total_cases} labelled benchmark cases passed with 0 post-audit hallucinations.`,
+    );
   }
 }
 

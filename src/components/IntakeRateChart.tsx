@@ -46,24 +46,34 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
               {t.intakeRateTitle}
             </h2>
           </div>
-          <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">{t.intakeRateSubtitle}</p>
+          <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+            {t.intakeRateSubtitle}
+          </p>
         </div>
 
         {/* Clean Unboxed Tabular Summary Readouts */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300 tabular-nums">
           <span>
             {t.last24hTotal}:{" "}
-            <strong className="font-mono font-bold text-slate-900 dark:text-slate-100">{data.last24hTotal}</strong>
+            <strong className="font-mono font-bold text-slate-900 dark:text-slate-100">
+              {data.last24hTotal}
+            </strong>
           </span>
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+            ·
+          </span>
           <span>
             {t.peakRate}:{" "}
             <strong className="font-mono font-bold text-[#B91C1C] dark:text-rose-400">
               {data.peakHourCount}/hr
             </strong>{" "}
-            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">({data.peakHourLabel})</span>
+            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+              ({data.peakHourLabel})
+            </span>
           </span>
-          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+            ·
+          </span>
           <span>
             {t.currentHour}:{" "}
             <strong
@@ -79,10 +89,7 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
       {/* Recharts 24-Hour Line Chart */}
       <div className="h-[176px] w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={data.points}
-            margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
-          >
+          <LineChart data={data.points} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.22)" vertical={false} />
             <XAxis
               dataKey="label"
@@ -113,7 +120,9 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
                     {showCriticalHigh && (
                       <div className="flex items-center justify-between gap-4 mt-0.5 tabular-nums">
                         <span className="text-slate-300">{t.criticalHighSeries}</span>
-                        <strong className="font-mono text-amber-300">{point.criticalHigh}/hr</strong>
+                        <strong className="font-mono text-amber-300">
+                          {point.criticalHigh}/hr
+                        </strong>
                       </div>
                     )}
                   </div>
@@ -159,13 +168,12 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
             onClick={() => setShowCriticalHigh((v) => !v)}
             aria-pressed={showCriticalHigh}
             className={`inline-flex items-center gap-1.5 transition-opacity whitespace-nowrap ${
-              showCriticalHigh ? "opacity-100 text-slate-700 dark:text-slate-200 font-medium" : "opacity-45 text-slate-500"
+              showCriticalHigh
+                ? "opacity-100 text-slate-700 dark:text-slate-200 font-medium"
+                : "opacity-45 text-slate-500"
             }`}
           >
-            <span
-              className="w-3 border-t-2 border-dashed border-[#F59E0B]"
-              aria-hidden="true"
-            />
+            <span className="w-3 border-t-2 border-dashed border-[#F59E0B]" aria-hidden="true" />
             <span>{t.criticalHighSeries}</span>
           </button>
         </div>

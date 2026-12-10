@@ -68,7 +68,7 @@ export function computeUrgencySharePct(count: number, total: number): number {
  */
 export function buildIntakeRate24h(
   events: IntakeEventRecord[],
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
 ): IntakeRateSummary {
   const HOUR_MS = 60 * 60 * 1000;
   const currentHourDate = new Date(nowMs);

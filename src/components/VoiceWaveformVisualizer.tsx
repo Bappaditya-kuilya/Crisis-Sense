@@ -34,11 +34,11 @@ export function VoiceWaveformVisualizer({
 }: VoiceWaveformVisualizerProps) {
   const prefersReducedMotion = useReducedMotion();
   const [bars, setBars] = useState<number[]>(() =>
-    Array.from({ length: DEFAULT_WAVEFORM_BARS }, () => MIN_BAR_LEVEL)
+    Array.from({ length: DEFAULT_WAVEFORM_BARS }, () => MIN_BAR_LEVEL),
   );
   const [elapsedSec, setElapsedSec] = useState(0);
   const [audioMode, setAudioMode] = useState<"live-mic" | "speech-cadence">(
-    demoMode ? "speech-cadence" : "speech-cadence"
+    demoMode ? "speech-cadence" : "speech-cadence",
   );
 
   const barsRef = useRef<number[]>(bars);
@@ -144,13 +144,17 @@ export function VoiceWaveformVisualizer({
         // Blend subtle speech cadence if mic hardware is muted/quiet while SpeechRecognition streams
         target =
           livePeak < 0.14 && speechBoostRef.current > 0.15
-            ? computeSyntheticVoiceBars(now - startMs, DEFAULT_WAVEFORM_BARS, speechBoostRef.current)
+            ? computeSyntheticVoiceBars(
+                now - startMs,
+                DEFAULT_WAVEFORM_BARS,
+                speechBoostRef.current,
+              )
             : liveBars;
       } else {
         target = computeSyntheticVoiceBars(
           now - startMs,
           DEFAULT_WAVEFORM_BARS,
-          speechBoostRef.current
+          speechBoostRef.current,
         );
       }
 
@@ -290,12 +294,11 @@ export function VoiceWaveformVisualizer({
               className="flex items-center justify-between gap-2 text-[11.5px] text-slate-300 min-h-[18px]"
             >
               {interimTranscript.trim() ? (
-                <p className="truncate italic text-slate-100">
-                  “{interimTranscript.trim()}”
-                </p>
+                <p className="truncate italic text-slate-100">“{interimTranscript.trim()}”</p>
               ) : (
                 <p className="text-slate-400 truncate">
-                  Speak clearly in English, Hindi, or Bengali — phone numbers are masked automatically on submit.
+                  Speak clearly in English, Hindi, or Bengali — phone numbers are masked
+                  automatically on submit.
                 </p>
               )}
               <span className="font-mono text-[10px] text-slate-400 whitespace-nowrap shrink-0 tabular-nums">

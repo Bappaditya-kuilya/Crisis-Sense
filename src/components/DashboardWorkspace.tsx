@@ -24,14 +24,12 @@ import { IncidentQueue, type QueueFilterKey } from "./IncidentQueue";
 import { CoastalWeatherWidget } from "./CoastalWeatherWidget";
 import { TrustPanelWidget } from "./TrustPanelWidget";
 
-const VerifiedMap = lazy(() =>
-  import("./VerifiedMap").then((m) => ({ default: m.VerifiedMap }))
-);
+const VerifiedMap = lazy(() => import("./VerifiedMap").then((m) => ({ default: m.VerifiedMap })));
 const IntakeRateChart = lazy(() =>
-  import("./IntakeRateChart").then((m) => ({ default: m.IntakeRateChart }))
+  import("./IntakeRateChart").then((m) => ({ default: m.IntakeRateChart })),
 );
 const UrgencyVolumeChart = lazy(() =>
-  import("./UrgencyVolumeChart").then((m) => ({ default: m.UrgencyVolumeChart }))
+  import("./UrgencyVolumeChart").then((m) => ({ default: m.UrgencyVolumeChart })),
 );
 
 interface DashboardWorkspaceProps {
@@ -201,11 +199,7 @@ export function DashboardWorkspace({
             t={t}
           />
 
-          <TrustPanelWidget
-            evalSummary={evalSummary}
-            onViewDetails={onOpenAnalytics}
-            t={t}
-          />
+          <TrustPanelWidget evalSummary={evalSummary} onViewDetails={onOpenAnalytics} t={t} />
 
           {/* Quick Actions Card */}
           <section
@@ -261,7 +255,10 @@ export function DashboardWorkspace({
                 className="text-left rounded-xl bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 transition-colors"
               >
                 <div className="flex items-center gap-2 text-[12.5px] font-bold text-slate-900 dark:text-slate-100">
-                  <Mic className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" aria-hidden="true" />
+                  <Mic
+                    className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{t.voiceInput}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
@@ -275,7 +272,10 @@ export function DashboardWorkspace({
                 className="text-left rounded-xl bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 transition-colors"
               >
                 <div className="flex items-center gap-2 text-[12.5px] font-bold text-slate-900 dark:text-slate-100">
-                  <Download className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0" aria-hidden="true" />
+                  <Download
+                    className="w-4 h-4 text-slate-700 dark:text-slate-300 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{t.exportLabel}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">

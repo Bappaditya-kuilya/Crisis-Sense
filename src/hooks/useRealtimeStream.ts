@@ -37,10 +37,7 @@ function playCriticalAlertChime(): void {
   }
 }
 
-function toNotificationItem(
-  payload: RealtimeEventPayload,
-  read = false
-): NotificationFeedItem {
+function toNotificationItem(payload: RealtimeEventPayload, read = false): NotificationFeedItem {
   return {
     id: payload.id,
     type: payload.type,
@@ -176,10 +173,7 @@ export function useRealtimeStream(callbacks: UseRealtimeStreamCallbacks) {
     return () => clearTimeout(timer);
   }, [liveToast]);
 
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.read).length,
-    [notifications]
-  );
+  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const markAllRead = useCallback(() => {
     setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
@@ -187,7 +181,7 @@ export function useRealtimeStream(callbacks: UseRealtimeStreamCallbacks) {
 
   const markItemRead = useCallback((id: string) => {
     setNotifications((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item)),
     );
   }, []);
 

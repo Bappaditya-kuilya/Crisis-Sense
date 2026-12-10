@@ -69,7 +69,7 @@ const JSON_HEADERS: Record<string, string> = { "Content-Type": "application/json
 export class ApiError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -311,7 +311,7 @@ export async function fetchLatestEval(): Promise<EvalBenchmarkSummary> {
 
 export async function runEvalBenchmark(
   mode: "gemini" | "fallback",
-  split: "dev" | "heldout" | "all" = "heldout"
+  split: "dev" | "heldout" | "all" = "heldout",
 ): Promise<EvalBenchmarkSummary> {
   return request("/api/eval/run", {
     init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ mode, split }) },
@@ -328,7 +328,7 @@ export async function fetchCoastalWeather(): Promise<CoastalWeatherSnapshot> {
 export async function fetchAdvisories(activeOnly = false): Promise<PublicAdvisory[]> {
   const data = await request<{ advisories: PublicAdvisory[] }>(
     `/api/advisories${activeOnly ? "?active=true" : ""}`,
-    { fallbackMessage: "Failed to load advisories", schema: AdvisoryListShape }
+    { fallbackMessage: "Failed to load advisories", schema: AdvisoryListShape },
   );
   return data.advisories;
 }
@@ -353,7 +353,7 @@ export async function publishAdvisoryApi(params: {
 
 export async function toggleAdvisoryApi(
   id: string,
-  active: boolean
+  active: boolean,
 ): Promise<{ advisory: PublicAdvisory; advisories: PublicAdvisory[] }> {
   return request(`/api/advisories/${encodeURIComponent(id)}`, {
     init: { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ active }) },

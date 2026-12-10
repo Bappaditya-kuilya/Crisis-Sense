@@ -33,7 +33,7 @@ test("Express API: /api/health returns CSP, hardened headers, no x-powered-by, a
     assert.equal(
       /frame-ancestors/.test(csp),
       false,
-      "CSP must remain compatible with AI Studio preview iframe"
+      "CSP must remain compatible with AI Studio preview iframe",
     );
 
     const body = await res.json();

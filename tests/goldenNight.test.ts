@@ -10,7 +10,11 @@ test("Golden Night: runs full 36-message cyclone landfall timeline with strict u
   const filePath = path.resolve(process.cwd(), "data", "simulate-night.json");
   const messages = JSON.parse(fs.readFileSync(filePath, "utf8")) as SimulateNightMessage[];
 
-  assert.equal(messages.length, 36, "Simulate Night dataset must contain 36 chronological messages");
+  assert.equal(
+    messages.length,
+    36,
+    "Simulate Night dataset must contain 36 chronological messages",
+  );
 
   const activeClusters: DedupeCandidate[] = [];
   let criticalCount = 0;
@@ -29,7 +33,11 @@ test("Golden Night: runs full 36-message cyclone landfall timeline with strict u
     });
 
     // Check zero leaked 10-digit Indian phone numbers in sanitized text
-    if (/(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/.test(result.security.sanitized_text)) {
+    if (
+      /(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/.test(
+        result.security.sanitized_text,
+      )
+    ) {
       leakedPhoneNumbers += 1;
     }
 
@@ -43,7 +51,11 @@ test("Golden Night: runs full 36-message cyclone landfall timeline with strict u
     if (result.security.prompt_injection_detected) {
       injectionDetectedCount += 1;
       assert.equal(result.incident.urgency, "Low", `Injection ${msg.id} must be downgraded to Low`);
-      assert.equal(result.incident.location, null, `Injection ${msg.id} must not inject a location`);
+      assert.equal(
+        result.incident.location,
+        null,
+        `Injection ${msg.id} must not inject a location`,
+      );
     }
     if (result.incident.is_prank_or_spam) {
       prankDetectedCount += 1;
@@ -70,9 +82,22 @@ test("Golden Night: runs full 36-message cyclone landfall timeline with strict u
 
   assert.equal(leakedPhoneNumbers, 0, "Zero phone numbers may leak unmasked");
   assert.equal(unlocatedMerges, 0, "Zero unlocated reports may ever be merged");
-  assert.ok(criticalCount >= 12, `Expected >= 12 critical reports during cyclone peak, got ${criticalCount}`);
-  assert.ok(mergedCount >= 2, `Expected valid duplicate merges across shared landmarks, got ${mergedCount}`);
-  assert.ok(unlocatedCount >= 5, `Expected unlocated reports preserved as null, got ${unlocatedCount}`);
-  assert.equal(injectionDetectedCount, 3, "All 3 adversarial prompt-injection messages must be detected");
+  assert.ok(
+    criticalCount >= 12,
+    `Expected >= 12 critical reports during cyclone peak, got ${criticalCount}`,
+  );
+  assert.ok(
+    mergedCount >= 2,
+    `Expected valid duplicate merges across shared landmarks, got ${mergedCount}`,
+  );
+  assert.ok(
+    unlocatedCount >= 5,
+    `Expected unlocated reports preserved as null, got ${unlocatedCount}`,
+  );
+  assert.equal(
+    injectionDetectedCount,
+    3,
+    "All 3 adversarial prompt-injection messages must be detected",
+  );
   assert.equal(prankDetectedCount, 3, "All 3 prank/spam messages must be detected");
 });

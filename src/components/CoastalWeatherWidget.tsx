@@ -32,7 +32,10 @@ export function CoastalWeatherWidget({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <CloudRain className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+          <CloudRain
+            className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0"
+            aria-hidden="true"
+          />
           <div className="min-w-0">
             <h2 className="font-display text-[14px] font-bold text-slate-900 dark:text-slate-100 leading-tight">
               {t.coastalWeatherTitle}

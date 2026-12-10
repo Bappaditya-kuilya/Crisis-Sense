@@ -27,7 +27,7 @@ export function seedAdvisoriesIfEmpty(db: Database.Database): void {
       "ওল্ড দিঘা ও মন্দারমণি বাঁধের ৫০০ মিটারের মধ্যে থাকা বাসিন্দারা অবিলম্বে উঁচু আরসিসি ঘূর্ণিঝড় আশ্রয়কেন্দ্রে চলে যান। ছেঁড়া বিদ্যুতের তার থেকে দূরে থাকুন।",
       1,
       "Purba Medinipur District EOC",
-      new Date(now - 18 * 60 * 1000).toISOString()
+      new Date(now - 18 * 60 * 1000).toISOString(),
     );
     insert.run(
       "adv-haldia-tamluk-02",
@@ -41,7 +41,7 @@ export function seedAdvisoriesIfEmpty(db: Database.Database): void {
       "তমলুক হাসপাতাল মোড় ও হলদিয়া সেক্টর বি-তে প্রবল জল জমেছে। পানীয় জল মজুত রাখুন, জলে ডোবা ট্রান্সফর্মার এড়িয়ে চলুন এবং ১১২ বা সিটিজেন SOS-এ জানান।",
       1,
       "Purba Medinipur District EOC",
-      new Date(now - 9 * 60 * 1000).toISOString()
+      new Date(now - 9 * 60 * 1000).toISOString(),
     );
   });
   tx();
@@ -89,7 +89,7 @@ export function seedReliefResourcesIfEmpty(db: Database.Database): void {
         cap.total,
         cap.occupied,
         derived,
-        now
+        now,
       );
     }
   });
@@ -211,7 +211,7 @@ export function seedRescueUnitsIfEmpty(db: Database.Database): void {
         u.status,
         u.assigned_incident_id,
         u.assigned_location,
-        now
+        now,
       );
     }
   });

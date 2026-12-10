@@ -25,10 +25,7 @@ import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedInci
 /** Thrown inside a transaction when the target cluster was deleted concurrently (e.g. demo reset). */
 class ClusterVanishedError extends Error {}
 
-function runClusterTransaction(
-  db: Database.Database,
-  work: () => void
-): boolean {
+function runClusterTransaction(db: Database.Database, work: () => void): boolean {
   try {
     db.transaction(work)();
     return true;
@@ -38,10 +35,7 @@ function runClusterTransaction(
   }
 }
 
-function inferThumbnailKind(
-  text: string,
-  resources: string[]
-): IncidentCluster["thumbnail_kind"] {
+function inferThumbnailKind(text: string, resources: string[]): IncidentCluster["thumbnail_kind"] {
   const combined = `${text} ${resources.join(" ")}`.toLowerCase();
   if (
     /(ambulance|station|bleeding|medical|hospital|injured|oxygen)/i.test(combined) &&
@@ -111,25 +105,21 @@ function hydrateCluster(db: Database.Database, row: Record<string, unknown>): In
     suggested_resources: safeJsonParse<ResourceSuggestion[]>(row.suggested_resources_json, []),
     audit: safeJsonParse<AuditInfo>(row.audit_json, FALLBACK_AUDIT),
     thumbnail_kind: (row.thumbnail_kind as IncidentCluster["thumbnail_kind"]) || "flood",
-    source_messages: messages.map(
-      (m): SourceMessageRecord => ({
-        id: String(m.id),
-        masked_text: String(m.masked_text),
-        source_channel: String(m.source_channel),
-        received_at: String(m.received_at),
-        pii_redacted_count: Number(m.pii_redacted_count),
-        injection_detected: Boolean(m.injection_detected),
-      })
-    ),
-    operator_actions: actions.map(
-      (a): OperatorActionRecord => ({
-        id: String(a.id),
-        action_type: a.action_type as OperatorActionRecord["action_type"],
-        note: String(a.note),
-        diffs: a.diff_json ? safeJsonParse<OperatorFieldDiff[]>(a.diff_json, []) : undefined,
-        created_at: String(a.created_at),
-      })
-    ),
+    source_messages: messages.map((m): SourceMessageRecord => ({
+      id: String(m.id),
+      masked_text: String(m.masked_text),
+      source_channel: String(m.source_channel),
+      received_at: String(m.received_at),
+      pii_redacted_count: Number(m.pii_redacted_count),
+      injection_detected: Boolean(m.injection_detected),
+    })),
+    operator_actions: actions.map((a): OperatorActionRecord => ({
+      id: String(a.id),
+      action_type: a.action_type as OperatorActionRecord["action_type"],
+      note: String(a.note),
+      diffs: a.diff_json ? safeJsonParse<OperatorFieldDiff[]>(a.diff_json, []) : undefined,
+      created_at: String(a.created_at),
+    })),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -182,7 +172,7 @@ export function computeQueueStats(): QueueStats {
     medium: active.filter((c) => c.urgency === "Medium").length,
     low: active.filter((c) => c.urgency === "Low").length,
     needs_verification: active.filter(
-      (c) => c.needs_human_verification && c.verification_status === "needs_verification"
+      (c) => c.needs_human_verification && c.verification_status === "needs_verification",
     ).length,
     merged_clusters: active.filter((c) => c.report_count > 1).length,
     verified_map_pins: verifiedPins,
@@ -195,8 +185,7 @@ export function computeQueueStats(): QueueStats {
 export function getClusterById(id: string): IncidentCluster | null {
   const db = getDb();
   const row = db.prepare("SELECT * FROM incident_clusters WHERE id = ?").get(id) as
-    | Record<string, unknown>
-    | undefined;
+    Record<string, unknown> | undefined;
   return row ? hydrateCluster(db, row) : null;
 }
 
@@ -240,10 +229,10 @@ export function persistTriagedIncident(params: {
       const mergedPeople =
         existing.people_count && params.extracted.people_count
           ? Math.max(existing.people_count, params.extracted.people_count)
-          : existing.people_count ?? params.extracted.people_count;
+          : (existing.people_count ?? params.extracted.people_count);
       const mergedInjuries = existing.injuries || params.extracted.injuries;
       const mergedResources = Array.from(
-        new Set([...existing.resources_needed, ...params.extracted.resources_needed])
+        new Set([...existing.resources_needed, ...params.extracted.resources_needed]),
       ).slice(0, 6);
       const mergedAudit: AuditInfo = {
         ...existing.audit,
@@ -255,13 +244,15 @@ export function persistTriagedIncident(params: {
       };
 
       const tx = db.transaction(() => {
-        db.prepare(`
+        db.prepare(
+          `
           UPDATE incident_clusters
           SET urgency = ?, priority_score = ?, people_count = ?, injuries = ?,
               resources_needed_json = ?, report_count = report_count + 1,
               audit_json = ?, updated_at = ?
           WHERE id = ?
-        `).run(
+        `,
+        ).run(
           mergedUrgency,
           mergedScore,
           mergedPeople,
@@ -269,20 +260,22 @@ export function persistTriagedIncident(params: {
           JSON.stringify(mergedResources),
           JSON.stringify(mergedAudit),
           now,
-          existing.id
+          existing.id,
         );
 
-        db.prepare(`
+        db.prepare(
+          `
           INSERT INTO raw_messages (id, cluster_id, masked_text, source_channel, received_at, pii_redacted_count, injection_detected)
           VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(
+        `,
+        ).run(
           msgId,
           existing.id,
           params.maskedText,
           params.sourceChannel,
           now,
           params.piiRedactedCount,
-          params.injectionDetected ? 1 : 0
+          params.injectionDetected ? 1 : 0,
         );
       });
       tx();
@@ -305,11 +298,12 @@ export function persistTriagedIncident(params: {
 
   const thumbnailKind = inferThumbnailKind(
     `${params.headline} ${params.maskedText}`,
-    params.extracted.resources_needed
+    params.extracted.resources_needed,
   );
 
   const tx = db.transaction(() => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO incident_clusters (
         id, headline, language, location, location_evidence, lat, lng, location_verified,
         people_count, injuries, resources_needed_json, urgency, priority_score, confidence,
@@ -323,7 +317,8 @@ export function persistTriagedIncident(params: {
         ?, ?, ?, ?, ?,
         ?, ?, ?
       )
-    `).run(
+    `,
+    ).run(
       id,
       params.headline,
       params.extracted.language,
@@ -349,20 +344,22 @@ export function persistTriagedIncident(params: {
       JSON.stringify(params.extracted.audit),
       thumbnailKind,
       now,
-      now
+      now,
     );
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO raw_messages (id, cluster_id, masked_text, source_channel, received_at, pii_redacted_count, injection_detected)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
+    `,
+    ).run(
       msgId,
       id,
       params.maskedText,
       params.sourceChannel,
       now,
       params.piiRedactedCount,
-      params.injectionDetected ? 1 : 0
+      params.injectionDetected ? 1 : 0,
     );
   });
   tx();
@@ -412,17 +409,9 @@ export function verifyIncidentCluster(params: {
         : Boolean(nextLocation && coords);
   }
   const nextLat =
-    nextLocationVerified && coords
-      ? coords.lat
-      : params.action === "resolve"
-        ? existing.lat
-        : null;
+    nextLocationVerified && coords ? coords.lat : params.action === "resolve" ? existing.lat : null;
   const nextLng =
-    nextLocationVerified && coords
-      ? coords.lng
-      : params.action === "resolve"
-        ? existing.lng
-        : null;
+    nextLocationVerified && coords ? coords.lng : params.action === "resolve" ? existing.lng : null;
 
   const nextPeople =
     params.edits && params.edits.people_count !== undefined
@@ -444,7 +433,10 @@ export function verifyIncidentCluster(params: {
   };
   const nextScore = params.edits?.urgency ? scoreBump[nextUrgency] : existing.priority_score;
 
-  const statusMap: Record<"confirm" | "edit" | "reject" | "resolve" | "reopen", VerificationStatus> = {
+  const statusMap: Record<
+    "confirm" | "edit" | "reject" | "resolve" | "reopen",
+    VerificationStatus
+  > = {
     confirm: "confirmed",
     edit: "edited",
     reject: "rejected",
@@ -501,39 +493,45 @@ export function verifyIncidentCluster(params: {
   };
 
   const applied = runClusterTransaction(db, () => {
-    const updated = db.prepare(`
+    const updated = db
+      .prepare(
+        `
       UPDATE incident_clusters
       SET location = ?, location_evidence = ?, lat = ?, lng = ?, location_verified = ?,
           people_count = ?, injuries = ?, urgency = ?, priority_score = ?,
           needs_human_verification = ?, verification_status = ?, updated_at = ?
       WHERE id = ?
-    `).run(
-      nextLocation,
-      nextLocationEvidence,
-      nextLat,
-      nextLng,
-      nextLocationVerified ? 1 : 0,
-      nextPeople,
-      nextInjuries,
-      nextUrgency,
-      nextScore,
-      nextNeedsVerification,
-      nextStatus,
-      now,
-      existing.id
-    );
+    `,
+      )
+      .run(
+        nextLocation,
+        nextLocationEvidence,
+        nextLat,
+        nextLng,
+        nextLocationVerified ? 1 : 0,
+        nextPeople,
+        nextInjuries,
+        nextUrgency,
+        nextScore,
+        nextNeedsVerification,
+        nextStatus,
+        now,
+        existing.id,
+      );
     if (updated.changes === 0) throw new ClusterVanishedError();
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO operator_actions (id, cluster_id, action_type, note, diff_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
+    `,
+    ).run(
       actionId,
       existing.id,
       params.action,
       params.note?.trim() || defaultNoteMap[params.action],
       diffs.length > 0 ? JSON.stringify(diffs) : null,
-      now
+      now,
     );
   });
   if (!applied) return null;
@@ -557,17 +555,23 @@ export function approveResourcePlan(params: {
   }));
 
   const applied = runClusterTransaction(db, () => {
-    const updated = db.prepare(`
+    const updated = db
+      .prepare(
+        `
       UPDATE incident_clusters
       SET plan_approved = ?, suggested_resources_json = ?, updated_at = ?
       WHERE id = ?
-    `).run(params.approved ? 1 : 0, JSON.stringify(updatedSuggestions), now, existing.id);
+    `,
+      )
+      .run(params.approved ? 1 : 0, JSON.stringify(updatedSuggestions), now, existing.id);
     if (updated.changes === 0) throw new ClusterVanishedError();
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO operator_actions (id, cluster_id, action_type, note, created_at)
       VALUES (?, ?, ?, ?, ?)
-    `).run(
+    `,
+    ).run(
       `act-${crypto.randomUUID().slice(0, 8)}`,
       existing.id,
       params.approved ? "approve_plan" : "revoke_plan",
@@ -575,7 +579,7 @@ export function approveResourcePlan(params: {
         (params.approved
           ? "Operator approved suggested resource plan (audit log only; no auto-dispatch)."
           : "Operator revoked resource plan approval."),
-      now
+      now,
     );
   });
   if (!applied) return null;
@@ -605,12 +609,14 @@ export function getIntakeRate24h(nowMs: number = Date.now()): IntakeRateSummary 
     .all(cutoffIso) as IntakeEventRecord[];
 
   const liveMessageRows = db
-    .prepare(`
+    .prepare(
+      `
       SELECT rm.received_at AS received_at, ic.urgency AS urgency
       FROM raw_messages rm
       JOIN incident_clusters ic ON ic.id = rm.cluster_id
       WHERE rm.received_at >= ?
-    `)
+    `,
+    )
     .all(cutoffIso) as IntakeEventRecord[];
 
   return buildIntakeRate24h([...historicalRows, ...liveMessageRows], nowMs);
@@ -621,7 +627,7 @@ export function saveEvalSummary(summaryJson: string): void {
   db.prepare("INSERT INTO eval_runs (id, summary_json, created_at) VALUES (?, ?, ?)").run(
     `eval-${crypto.randomUUID().slice(0, 8)}`,
     summaryJson,
-    new Date().toISOString()
+    new Date().toISOString(),
   );
 }
 

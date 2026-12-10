@@ -49,7 +49,11 @@ export class ApiCircuitBreaker {
   recordFailure(nowMs = Date.now(), isRateLimit429 = false): void {
     this.consecutiveFailures += 1;
     // Immediately trip on HTTP 429 rate-limit or after consecutive failures
-    if (isRateLimit429 || this.consecutiveFailures >= this.failureThreshold || this.state === "half_open") {
+    if (
+      isRateLimit429 ||
+      this.consecutiveFailures >= this.failureThreshold ||
+      this.state === "half_open"
+    ) {
       this.state = "open";
       this.openedAt = nowMs;
       this.totalTrips += 1;

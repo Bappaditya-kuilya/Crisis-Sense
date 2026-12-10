@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  DEFAULT_GEMINI_MODEL,
-  getGeminiModel,
-} from "../src/server/geminiClient.ts";
+import { DEFAULT_GEMINI_MODEL, getGeminiModel } from "../src/server/geminiClient.ts";
 import { runFiveAgentPipeline } from "../src/server/orchestrator.ts";
 import { persistTriagedIncident, verifyIncidentCluster } from "../src/server/db.ts";
 import { PROMPT_REGISTRY } from "../src/server/prompts/registry.ts";
@@ -16,7 +13,10 @@ test("Pipeline trace writes agent@version on every step", async () => {
   });
 
   const trace = result.incident.audit.agent_trace;
-  assert.ok(trace.length >= 4, "Expected at least SecurityGuard, Fallback, Planner, Auditor, Deduper");
+  assert.ok(
+    trace.length >= 4,
+    "Expected at least SecurityGuard, Fallback, Planner, Auditor, Deduper",
+  );
   for (const step of trace) {
     assert.ok(step.agent_ref, `Expected agent_ref on ${step.agent}`);
     assert.match(step.agent_ref!, /^[A-Za-z]+@v\d+\.\d+\.\d+$/);
@@ -99,8 +99,8 @@ test("Operator audit trail records field-level edit diffs and supports Resolve &
   assert.ok(reopenAction);
   assert.ok(
     reopenAction.diffs?.some(
-      (d) => d.field === "status" && d.before === "resolved" && d.after === "needs_verification"
-    )
+      (d) => d.field === "status" && d.before === "resolved" && d.after === "needs_verification",
+    ),
   );
 });
 

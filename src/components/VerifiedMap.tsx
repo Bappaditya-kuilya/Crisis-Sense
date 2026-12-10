@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import L from "leaflet";
-import {
-  Compass,
-  Layers,
-  MapPin,
-  Minus,
-  Navigation,
-  Plus,
-  ShieldAlert,
-  X,
-} from "lucide-react";
+import { Compass, Layers, MapPin, Minus, Navigation, Plus, ShieldAlert, X } from "lucide-react";
 import {
   isMapEligibleIncident,
   type IncidentCluster,
@@ -77,7 +68,7 @@ function createEmptyIncidentIcon() {
 function buildIncidentPopup(
   cluster: IncidentCluster,
   onInspect: (c: IncidentCluster) => void,
-  onRouteNearest: (c: IncidentCluster) => void
+  onRouteNearest: (c: IncidentCluster) => void,
 ): HTMLDivElement {
   const popupEl = document.createElement("div");
   popupEl.style.minWidth = "210px";
@@ -335,7 +326,7 @@ function OsmLeafletVerifiedMap({
     const projectedTarget = map.project([cluster.lat, cluster.lng], flyCfg.targetZoom);
     const shiftedCenter = map.unproject(
       projectedTarget.subtract([0, flyCfg.verticalOffsetPx]),
-      flyCfg.targetZoom
+      flyCfg.targetZoom,
     );
 
     map.stop();
@@ -354,18 +345,18 @@ function OsmLeafletVerifiedMap({
 
   const liveResources = useMemo(
     () => (resources && resources.length > 0 ? resources : toFallbackLiveResources()),
-    [resources]
+    [resources],
   );
 
   // Strictly human-verified locations ONLY (Non-Negotiable PRD rule)
   const verifiedClusters = useMemo(
     () => clusters.filter((c) => isMapEligibleIncident(c)),
-    [clusters]
+    [clusters],
   );
 
   const routedCluster = useMemo(
     () => verifiedClusters.find((c) => c.id === routedClusterId) ?? null,
-    [verifiedClusters, routedClusterId]
+    [verifiedClusters, routedClusterId],
   );
 
   const routeLegs = useMemo(() => {
@@ -375,7 +366,7 @@ function OsmLeafletVerifiedMap({
 
   const highlightedResourceIds = useMemo(
     () => new Set(routeLegs.map((leg) => leg.resource.id)),
-    [routeLegs]
+    [routeLegs],
   );
 
   useEffect(() => {
@@ -497,13 +488,7 @@ function OsmLeafletVerifiedMap({
     verifiedClusters.forEach((cluster, index) => {
       const isSelected = focusedClusterIdRef.current === cluster.id;
       const isNew = newArrivalIds.has(cluster.id) || newlyArrived.includes(cluster.id);
-      const zIndex = isSelected
-        ? 900
-        : isNew
-          ? 700
-          : cluster.urgency === "Critical"
-            ? 400
-            : 300;
+      const zIndex = isSelected ? 900 : isNew ? 700 : cluster.urgency === "Critical" ? 400 : 300;
 
       const handleRouteNearest = (target: IncidentCluster) => {
         setShowReliefResources(true);
@@ -519,7 +504,7 @@ function OsmLeafletVerifiedMap({
         });
         marker.bindPopup(
           buildIncidentPopup(cluster, (c) => onSelectRef.current(c), handleRouteNearest),
-          { autoPan: false, offset: L.point(0, -10) }
+          { autoPan: false, offset: L.point(0, -10) },
         );
         marker.on("click", () => {
           const latest = incidentMarkersRef.current.get(cluster.id)?.cluster ?? cluster;
@@ -542,7 +527,7 @@ function OsmLeafletVerifiedMap({
         entry.marker.setLatLng([cluster.lat!, cluster.lng!]);
         entry.marker.setZIndexOffset(zIndex);
         entry.marker.setPopupContent(
-          buildIncidentPopup(cluster, (c) => onSelectRef.current(c), handleRouteNearest)
+          buildIncidentPopup(cluster, (c) => onSelectRef.current(c), handleRouteNearest),
         );
       }
 
@@ -612,7 +597,7 @@ function OsmLeafletVerifiedMap({
           weight: 2.8,
           opacity: 0.9,
           dashArray: "6 6",
-        }
+        },
       ).addTo(group);
       boundsPoints.push([leg.resource.lat, leg.resource.lng]);
     });
@@ -650,8 +635,7 @@ function OsmLeafletVerifiedMap({
       setRoutedClusterId(null);
       return;
     }
-    const target =
-      verifiedClusters.find((c) => c.urgency === "Critical") ?? verifiedClusters[0];
+    const target = verifiedClusters.find((c) => c.urgency === "Critical") ?? verifiedClusters[0];
     if (!target) return;
     setShowReliefResources(true);
     setRoutedClusterId(target.id);
@@ -674,7 +658,9 @@ function OsmLeafletVerifiedMap({
             <div className="flex items-center gap-2 rounded-xl bg-[#111827]/85 backdrop-blur-md px-3 py-1.5 text-[12px] font-medium text-white border border-white/10 max-w-full">
               <MapPin className="w-3.5 h-3.5 text-[#E54D3D] shrink-0" aria-hidden="true" />
               <span className="truncate">{t.liveMap}</span>
-              <span className="text-slate-400" aria-hidden="true">·</span>
+              <span className="text-slate-400" aria-hidden="true">
+                ·
+              </span>
               <span className="font-mono text-[11px] text-emerald-300 tabular-nums whitespace-nowrap">
                 {verifiedClusters.length} verified
               </span>
@@ -872,7 +858,9 @@ function OsmLeafletVerifiedMap({
       {/* Explicit Verified-Only Map Gate Strip */}
       <div className="relative z-10 bg-[#121720] px-3.5 py-2 flex items-center justify-between gap-2 text-[11.5px] text-slate-300 border-t border-white/10">
         <span className="truncate">
-          <strong className="text-white font-semibold tabular-nums">{verifiedClusters.length}</strong>{" "}
+          <strong className="text-white font-semibold tabular-nums">
+            {verifiedClusters.length}
+          </strong>{" "}
           {t.verifiedLocationsNotice}
         </span>
         <span className="flex items-center gap-1 text-amber-300 whitespace-nowrap shrink-0 font-mono text-[11px] tabular-nums">
@@ -894,8 +882,8 @@ function OsmLeafletVerifiedMap({
             staggerIndex={index}
           />,
           el,
-          cluster.id
-        )
+          cluster.id,
+        ),
       )}
     </div>
   );

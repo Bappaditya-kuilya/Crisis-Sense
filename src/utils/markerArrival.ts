@@ -50,7 +50,7 @@ export function detectNewMarkerIds(params: {
 export function getMarkerEntranceConfig(
   urgency: Urgency,
   isNewArrival: boolean,
-  staggerIndex: number
+  staggerIndex: number,
 ): MarkerEntranceConfig {
   if (!isNewArrival) {
     return {
@@ -153,9 +153,7 @@ export function computeMarkerSelectionFlyTo(params: {
   const maxFocusZoom = compact ? 13 : 14;
 
   const desiredZoom =
-    currentZoom < minFocusZoom
-      ? minFocusZoom
-      : Math.min(maxFocusZoom, currentZoom + 1);
+    currentZoom < minFocusZoom ? minFocusZoom : Math.min(maxFocusZoom, currentZoom + 1);
   const targetZoom = Math.max(minFocusZoom, Math.min(maxFocusZoom, desiredZoom));
   const zoomDelta = Math.abs(targetZoom - currentZoom);
 
@@ -169,9 +167,7 @@ export function computeMarkerSelectionFlyTo(params: {
     };
   }
 
-  const durationSec = Number(
-    Math.min(1.15, Math.max(0.7, 0.65 + zoomDelta * 0.14)).toFixed(2)
-  );
+  const durationSec = Number(Math.min(1.15, Math.max(0.7, 0.65 + zoomDelta * 0.14)).toFixed(2));
 
   return {
     targetZoom,
@@ -186,9 +182,7 @@ export function computeMarkerSelectionFlyTo(params: {
  * Returns urgency-harmonized glowing ring colors and spring lift geometry for
  * a selected emergency incident marker.
  */
-export function getMarkerSelectionConfig(
-  urgency: Urgency
-): MarkerSelectionGlowConfig {
+export function getMarkerSelectionConfig(urgency: Urgency): MarkerSelectionGlowConfig {
   switch (urgency) {
     case "Critical":
       return {
@@ -237,4 +231,3 @@ export function getMarkerSelectionConfig(
       };
   }
 }
-

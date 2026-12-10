@@ -15,11 +15,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import {
-  priorityCodeForUrgency,
-  type IncidentCluster,
-  type Urgency,
-} from "../types/incident";
+import { priorityCodeForUrgency, type IncidentCluster, type Urgency } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";
 import { useModalFocusTrap } from "../hooks/useModalFocusTrap";
 
@@ -179,8 +175,12 @@ export function IncidentDetailDrawer({
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           {/* Explainable Reason */}
           <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/90 dark:border-slate-800 p-4">
-            <div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">{t.reason}</div>
-            <p className="mt-1 text-[13.5px] text-slate-900 dark:text-slate-100 leading-relaxed">{cluster.reason}</p>
+            <div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
+              {t.reason}
+            </div>
+            <p className="mt-1 text-[13.5px] text-slate-900 dark:text-slate-100 leading-relaxed">
+              {cluster.reason}
+            </p>
           </div>
 
           {/* Human Verification Gate */}
@@ -188,11 +188,20 @@ export function IncidentDetailDrawer({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {cluster.verification_status === "needs_verification" ? (
-                  <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <ShieldAlert
+                    className="w-4 h-4 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
                 ) : cluster.verification_status === "rejected" ? (
-                  <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                  <XCircle
+                    className="w-4 h-4 text-rose-600 dark:text-rose-400"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <ShieldCheck
+                    className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
                 )}
                 <h3 className="font-display text-[14px] font-bold text-slate-900 dark:text-slate-100">
                   Human Verification Status:{" "}
@@ -207,7 +216,10 @@ export function IncidentDetailDrawer({
               <ul className="space-y-1 text-[12.5px] text-amber-900 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-500/30 rounded-lg px-3 py-2">
                 {cluster.verification_reasons.map((vr, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" aria-hidden="true" />
+                    <AlertTriangle
+                      className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
                     <span>{vr}</span>
                   </li>
                 ))}
@@ -392,7 +404,9 @@ export function IncidentDetailDrawer({
             <dl className="grid grid-cols-2 gap-3 text-[13px] border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900/50">
               <div>
                 <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Language</dt>
-                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{cluster.language}</dd>
+                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                  {cluster.language}
+                </dd>
               </div>
               <div>
                 <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Location</dt>
@@ -402,13 +416,19 @@ export function IncidentDetailDrawer({
                 </dd>
               </div>
               <div>
-                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Verbatim Evidence</dt>
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                  Verbatim Evidence
+                </dt>
                 <dd className="mt-0.5 font-mono text-[12px] text-slate-700 dark:text-slate-300">
-                  {cluster.location_evidence ? `"${cluster.location_evidence}"` : "null (withheld from map)"}
+                  {cluster.location_evidence
+                    ? `"${cluster.location_evidence}"`
+                    : "null (withheld from map)"}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">People Reported</dt>
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                  People Reported
+                </dt>
                 <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100 tabular-nums">
                   {cluster.people_count ?? "Unknown (not stated)"}
                 </dd>
@@ -420,7 +440,9 @@ export function IncidentDetailDrawer({
                 </dd>
               </div>
               <div>
-                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">Resources Requested</dt>
+                <dt className="text-[11.5px] text-slate-500 dark:text-slate-400">
+                  Resources Requested
+                </dt>
                 <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
                   {cluster.resources_needed.length > 0
                     ? cluster.resources_needed.join(", ")
@@ -480,7 +502,9 @@ export function IncidentDetailDrawer({
                     <div className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
                       {item.team_or_resource}
                     </div>
-                    <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5">{item.rationale}</p>
+                    <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5">
+                      {item.rationale}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -504,7 +528,9 @@ export function IncidentDetailDrawer({
                   className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3 text-[12.5px]"
                 >
                   <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                    <span className="font-medium text-slate-700 dark:text-slate-200">{msg.source_channel}</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-200">
+                      {msg.source_channel}
+                    </span>
                     <span className="font-mono tabular-nums">
                       {new Date(msg.received_at).toLocaleTimeString([], {
                         hour: "2-digit",
@@ -551,7 +577,9 @@ export function IncidentDetailDrawer({
                         {step.duration_ms}ms
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[12px] text-slate-600 dark:text-slate-400">{step.summary}</p>
+                    <p className="mt-0.5 text-[12px] text-slate-600 dark:text-slate-400">
+                      {step.summary}
+                    </p>
                   </div>
                 ))}
               </div>

@@ -46,7 +46,7 @@ export function seedIntakeEventsIfEmpty(db: Database.Database): void {
   const currentHourStartMs = currentHourDate.getTime();
 
   const insertEvent = db.prepare(
-    "INSERT INTO intake_events (id, urgency, received_at) VALUES (?, ?, ?)"
+    "INSERT INTO intake_events (id, urgency, received_at) VALUES (?, ?, ?)",
   );
 
   const tx = db.transaction(() => {
@@ -106,7 +106,8 @@ function buildInitialSeeds(): IncidentSeedRecord[] {
   return [
     {
       id: "inc-uluberia-01",
-      headline: "Water has entered our house, 5 people trapped with 1 child injured. Need ambulance.",
+      headline:
+        "Water has entered our house, 5 people trapped with 1 child injured. Need ambulance.",
       maskedText:
         "Water has entered our house in Uluberia, WB, 5 people trapped with 1 child injured. Need ambulance and boat fast! Call [PHONE_REDACTED]",
       channel: "WhatsApp",
@@ -260,7 +261,8 @@ function buildInitialSeeds(): IncidentSeedRecord[] {
     {
       id: "inc-unlocated-05",
       headline: "paani chhat tak aa gaya hai 3 bacche phase hain jaldi madad bhejo",
-      maskedText: "paani chhat tak aa gaya hai 3 bacche phase hain jaldi madad bhejo [PHONE_REDACTED]",
+      maskedText:
+        "paani chhat tak aa gaya hai 3 bacche phase hain jaldi madad bhejo [PHONE_REDACTED]",
       channel: "SMS",
       language: "Hindi",
       location: null,
@@ -330,7 +332,8 @@ function buildInitialSeeds(): IncidentSeedRecord[] {
         {
           rank: 1,
           team_or_resource: "WBSEDCL Electrical Isolation Crew (1 Rapid Utility Unit)",
-          rationale: "Isolate power feeder before rescue boats enter water near Tamluk Hospital More.",
+          rationale:
+            "Isolate power feeder before rescue boats enter water near Tamluk Hospital More.",
           suggestion_only: true,
           operator_approved: false,
         },
@@ -476,7 +479,7 @@ export function seedInitialIncidentsIfEmpty(db: Database.Database): void {
         JSON.stringify(audit),
         item.thumbnail_kind,
         item.created_at,
-        item.created_at
+        item.created_at,
       );
 
       insertMsg.run(
@@ -486,7 +489,7 @@ export function seedInitialIncidentsIfEmpty(db: Database.Database): void {
         item.channel,
         item.created_at,
         item.pii_redacted_count,
-        0
+        0,
       );
 
       if (item.extraMessages) {

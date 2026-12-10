@@ -17,7 +17,7 @@ export function listPublicAdvisories(activeOnly = false): PublicAdvisory[] {
     .prepare(
       activeOnly
         ? "SELECT * FROM public_advisories WHERE active = 1 ORDER BY published_at DESC"
-        : "SELECT * FROM public_advisories ORDER BY active DESC, published_at DESC"
+        : "SELECT * FROM public_advisories ORDER BY active DESC, published_at DESC",
     )
     .all() as Array<Record<string, unknown>>;
 
@@ -57,12 +57,14 @@ export function createPublicAdvisory(params: {
   const bodyBn = params.body_bn?.trim() || params.body_en;
   const publisher = params.published_by?.trim() || "Control Room Operator";
 
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO public_advisories (
       id, target_block, severity, title_en, title_hi, title_bn,
       body_en, body_hi, body_bn, active, published_by, published_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-  `).run(
+  `,
+  ).run(
     id,
     params.target_block.trim(),
     params.severity,
@@ -73,7 +75,7 @@ export function createPublicAdvisory(params: {
     bodyHi,
     bodyBn,
     publisher,
-    now
+    now,
   );
 
   return listPublicAdvisories(false).find((a) => a.id === id)!;
@@ -127,7 +129,7 @@ export function updateReliefResourceOccupancy(params: {
   const now = new Date().toISOString();
 
   db.prepare(
-    "UPDATE relief_resources SET occupied_count = ?, status = ?, updated_at = ? WHERE id = ?"
+    "UPDATE relief_resources SET occupied_count = ?, status = ?, updated_at = ? WHERE id = ?",
   ).run(nextOccupied, nextStatus, now, params.id);
 
   return listLiveReliefResources().find((r) => r.id === params.id) ?? null;
@@ -164,16 +166,16 @@ export function updateRescueUnitStatus(params: {
 
   const nextIncidentId =
     params.status === "Assigned (Approved)"
-      ? params.assigned_incident_id ?? current.assigned_incident_id
+      ? (params.assigned_incident_id ?? current.assigned_incident_id)
       : null;
   const nextLocation =
     params.status === "Assigned (Approved)"
-      ? params.assigned_location ?? current.assigned_location
+      ? (params.assigned_location ?? current.assigned_location)
       : null;
   const now = new Date().toISOString();
 
   db.prepare(
-    "UPDATE rescue_units SET status = ?, assigned_incident_id = ?, assigned_location = ?, updated_at = ? WHERE id = ?"
+    "UPDATE rescue_units SET status = ?, assigned_incident_id = ?, assigned_location = ?, updated_at = ? WHERE id = ?",
   ).run(params.status, nextIncidentId, nextLocation, now, params.id);
 
   return listRescueUnits().find((u) => u.id === params.id) ?? null;

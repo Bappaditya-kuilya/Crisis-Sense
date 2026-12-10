@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  evaluateDuplicateMerge,
-  type DedupeCandidate,
-} from "../src/server/prompts/v1/deduper.ts";
+import { evaluateDuplicateMerge, type DedupeCandidate } from "../src/server/prompts/v1/deduper.ts";
 
 const LOCATIONS = [
   "Haldia Sector B",
@@ -25,9 +22,15 @@ const LOCATIONS = [
 
 const HAZARDS = [
   { res: ["Rescue Boat"], headline: "Water rising inside house rooftop trapped flood" },
-  { res: ["Ambulance / Medical Team"], headline: "Injured elderly person bleeding needs ambulance" },
+  {
+    res: ["Ambulance / Medical Team"],
+    headline: "Injured elderly person bleeding needs ambulance",
+  },
   { res: ["Power Isolation Crew"], headline: "Live electric wire fallen in floodwater sparking" },
-  { res: ["Drinking Water & Relief Kit"], headline: "Families need clean drinking water and baby food" },
+  {
+    res: ["Drinking Water & Relief Kit"],
+    headline: "Families need clean drinking water and baby food",
+  },
   { res: ["Debris / Engineering Team"], headline: "Tree fallen blocking bridge road collapse" },
 ];
 
@@ -91,7 +94,7 @@ test("Deduper stress test: 3,000 unlocated, cross-location, stale, and prank pai
         headline: `${hazard.headline} ${locB}`,
         is_prank_or_spam: false,
       },
-      [existing]
+      [existing],
     );
 
     pairsTested++;
@@ -127,7 +130,7 @@ test("Deduper stress test: 3,000 unlocated, cross-location, stale, and prank pai
             : `Flood water rising rooftop trapped ${loc}`,
         is_prank_or_spam: subMode === 1,
       },
-      [existing]
+      [existing],
     );
 
     pairsTested++;
@@ -135,7 +138,11 @@ test("Deduper stress test: 3,000 unlocated, cross-location, stale, and prank pai
   }
 
   assert.equal(pairsTested, 3000);
-  assert.equal(unsafeMerges, 0, `Expected 0 unsafe merges across 3,000 adversarial pairs, got ${unsafeMerges}`);
+  assert.equal(
+    unsafeMerges,
+    0,
+    `Expected 0 unsafe merges across 3,000 adversarial pairs, got ${unsafeMerges}`,
+  );
 });
 
 test("Deduper positive control: legitimately merges verified same-location same-hazard duplicates", () => {
@@ -157,7 +164,7 @@ test("Deduper positive control: legitimately merges verified same-location same-
       headline: "Floodwater entered ground floor Haldia Sector B school send boat",
       is_prank_or_spam: false,
     },
-    [existing]
+    [existing],
   );
 
   assert.equal(decision.should_merge, true);

@@ -12,12 +12,7 @@ interface KpiStripProps {
 
 function Sparkline({ color, points }: { color: string; points: string }) {
   return (
-    <svg
-      viewBox="0 0 64 24"
-      className="w-16 h-6 shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 64 24" className="w-16 h-6 shrink-0" fill="none" aria-hidden="true">
       <polyline
         fill="none"
         stroke={color}
@@ -50,7 +45,10 @@ export function KpiStrip({ stats, activeUrgency, onSelectUrgency, t }: KpiStripP
       value: stats.critical,
       subtext: stats.needs_verification > 0 ? `${stats.needs_verification} pending` : "P0",
       bg: "bg-gradient-to-br from-[#FFF5F5] to-[#FDECEC] dark:from-[#26161B] dark:to-[#1C1217]",
-      ring: activeUrgency === "Critical" ? "ring-2 ring-[#DC2626]" : "ring-1 ring-[#F8D7D7] dark:ring-rose-900/60",
+      ring:
+        activeUrgency === "Critical"
+          ? "ring-2 ring-[#DC2626]"
+          : "ring-1 ring-[#F8D7D7] dark:ring-rose-900/60",
       iconBg: "bg-[#DC2626]/12 dark:bg-rose-500/15",
       iconColor: "text-[#DC2626] dark:text-rose-400",
       sparkColor: "#E54D3D",
@@ -63,7 +61,10 @@ export function KpiStrip({ stats, activeUrgency, onSelectUrgency, t }: KpiStripP
       value: stats.high,
       subtext: "P1",
       bg: "bg-gradient-to-br from-[#FFF9F2] to-[#FEF1E2] dark:from-[#261E14] dark:to-[#1C1710]",
-      ring: activeUrgency === "High" ? "ring-2 ring-[#D97706]" : "ring-1 ring-[#FDE2C4] dark:ring-amber-900/60",
+      ring:
+        activeUrgency === "High"
+          ? "ring-2 ring-[#D97706]"
+          : "ring-1 ring-[#FDE2C4] dark:ring-amber-900/60",
       iconBg: "bg-[#D97706]/12 dark:bg-amber-500/15",
       iconColor: "text-[#D97706] dark:text-amber-400",
       sparkColor: "#F59E0B",
@@ -76,7 +77,10 @@ export function KpiStrip({ stats, activeUrgency, onSelectUrgency, t }: KpiStripP
       value: stats.medium,
       subtext: "P2",
       bg: "bg-gradient-to-br from-[#F4F9FF] to-[#EBF3FE] dark:from-[#131F2F] dark:to-[#101926]",
-      ring: activeUrgency === "Medium" ? "ring-2 ring-[#2563EB]" : "ring-1 ring-[#D7E6FD] dark:ring-blue-900/60",
+      ring:
+        activeUrgency === "Medium"
+          ? "ring-2 ring-[#2563EB]"
+          : "ring-1 ring-[#D7E6FD] dark:ring-blue-900/60",
       iconBg: "bg-[#2563EB]/12 dark:bg-blue-500/15",
       iconColor: "text-[#2563EB] dark:text-blue-400",
       sparkColor: "#3B82F6",
@@ -89,7 +93,10 @@ export function KpiStrip({ stats, activeUrgency, onSelectUrgency, t }: KpiStripP
       value: stats.low,
       subtext: "P3",
       bg: "bg-gradient-to-br from-[#F8FAFC] to-[#EEF2F6] dark:from-[#151D29] dark:to-[#111824]",
-      ring: activeUrgency === "Low" ? "ring-2 ring-[#475569]" : "ring-1 ring-[#E2E8F0] dark:ring-slate-800",
+      ring:
+        activeUrgency === "Low"
+          ? "ring-2 ring-[#475569]"
+          : "ring-1 ring-[#E2E8F0] dark:ring-slate-800",
       iconBg: "bg-slate-600/12 dark:bg-slate-500/20",
       iconColor: "text-slate-600 dark:text-slate-300",
       sparkColor: "#94A3B8",

@@ -45,8 +45,11 @@ jobs:
             exit 1
           fi
 
-      - name: TypeScript typecheck
+      - name: TypeScript typecheck and lint
         run: npm run lint
+
+      - name: Formatting check
+        run: npm run format:check
 
       - name: Run automated unit, security, and stress test suite
         run: npm test

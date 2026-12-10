@@ -36,7 +36,7 @@ describe("Voice Dictation Audio Waveform DSP Utilities", () => {
     assert.ok(boosted.every((v) => v >= MIN_BAR_LEVEL && v <= 1));
     assert.ok(
       computePeakLevel(boosted) > computePeakLevel(quiet),
-      "Speech token boost should raise peak waveform energy"
+      "Speech token boost should raise peak waveform energy",
     );
   });
 

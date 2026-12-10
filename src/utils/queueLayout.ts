@@ -1,14 +1,7 @@
 import type { IncidentCluster } from "../types/incident";
 
 export type QueueFilterKey =
-  | "All"
-  | "NeedsVerification"
-  | "Critical"
-  | "High"
-  | "Medium"
-  | "Low"
-  | "Merged"
-  | "Rejected";
+  "All" | "NeedsVerification" | "Critical" | "High" | "Medium" | "Low" | "Merged" | "Rejected";
 
 export interface QueueSpringTransition {
   type: "spring";
@@ -41,7 +34,7 @@ export function filterIncidentClusters(
   clusters: readonly IncidentCluster[],
   filter: QueueFilterKey,
   searchQuery: string,
-  compact = false
+  compact = false,
 ): { filtered: IncidentCluster[]; visibleItems: IncidentCluster[] } {
   const query = searchQuery.trim().toLowerCase();
 
@@ -84,9 +77,7 @@ export function filterIncidentClusters(
  * Computes tuned Framer Motion layout & shared-element spring transitions for
  * switching urgency filter tabs in IncidentQueue, honoring prefers-reduced-motion.
  */
-export function getQueueLayoutConfig(
-  reducedMotion: boolean
-): QueueLayoutAnimationConfig {
+export function getQueueLayoutConfig(reducedMotion: boolean): QueueLayoutAnimationConfig {
   if (reducedMotion) {
     return {
       tabIndicatorTransition: { duration: 0.01 },
@@ -125,10 +116,10 @@ export function getQueueLayoutConfig(
  */
 export function computeRowStaggerDelay(
   index: number,
-  config: Pick<QueueLayoutAnimationConfig, "staggerStepSec" | "maxStaggerSec">
+  config: Pick<QueueLayoutAnimationConfig, "staggerStepSec" | "maxStaggerSec">,
 ): number {
   if (config.staggerStepSec <= 0 || config.maxStaggerSec <= 0) return 0;
   return Number(
-    Math.min(Math.max(0, index) * config.staggerStepSec, config.maxStaggerSec).toFixed(3)
+    Math.min(Math.max(0, index) * config.staggerStepSec, config.maxStaggerSec).toFixed(3),
   );
 }

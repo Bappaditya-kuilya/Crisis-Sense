@@ -36,7 +36,7 @@ export interface PipelineRunResult {
 // 15-minute bounded triage cache (saves API quota on repeated Simulate Night replays)
 const triageCache = new BoundedTtlCache<ExtractedIncident & { headline: string }>(
   15 * 60 * 1000,
-  250
+  250,
 );
 
 export function getTriageCacheStats() {
@@ -49,7 +49,7 @@ export function clearTriageCache() {
 
 /** Deep-copy the mutable slices of a cached result so callers cannot mutate the cache. */
 function cloneIncident(
-  incident: ExtractedIncident & { headline: string }
+  incident: ExtractedIncident & { headline: string },
 ): ExtractedIncident & { headline: string } {
   return {
     ...incident,
@@ -71,7 +71,7 @@ function runSpatialDedupe(
     headline: string;
     is_prank_or_spam: boolean;
   },
-  existingClusters: DedupeCandidate[]
+  existingClusters: DedupeCandidate[],
 ): DedupeDecision {
   const coords = incident.location ? resolveKnownCoordinates(incident.location) : null;
   return evaluateDuplicateMerge(
@@ -84,7 +84,7 @@ function runSpatialDedupe(
       headline: incident.headline,
       is_prank_or_spam: incident.is_prank_or_spam,
     },
-    existingClusters
+    existingClusters,
   );
 }
 
@@ -271,7 +271,7 @@ export async function runFiveAgentPipeline(params: {
     const suggested_resources = buildSuggestedResources(
       audited.cleaned,
       audited.urgency,
-      maskedMessage
+      maskedMessage,
     );
     trace.push({
       agent: "Planner",

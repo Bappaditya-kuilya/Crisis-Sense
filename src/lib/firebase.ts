@@ -21,11 +21,7 @@ import {
   where,
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
-import type {
-  LiveReliefResource,
-  PublicAdvisory,
-  RescueUnit,
-} from "../types/incident";
+import type { LiveReliefResource, PublicAdvisory, RescueUnit } from "../types/incident";
 
 export const firebaseApp = initializeApp(firebaseConfig);
 export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
@@ -61,7 +57,7 @@ export interface FirestoreErrorInfo {
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  path: string | null,
 ): never {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
@@ -187,7 +183,7 @@ export async function syncAdvisoryToCloud(advisory: PublicAdvisory): Promise<voi
 
 export async function syncAdvisoryToggleToCloud(
   advisoryId: string,
-  active: boolean
+  active: boolean,
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return;
@@ -253,14 +249,10 @@ export interface OperatorAuditCloudEntry {
 
 export function subscribeOperatorAuditLogs(
   uid: string,
-  onUpdate: (entries: OperatorAuditCloudEntry[]) => void
+  onUpdate: (entries: OperatorAuditCloudEntry[]) => void,
 ): () => void {
   const path = "operatorLogs";
-  const q = query(
-    collection(db, path),
-    where("operatorUid", "==", uid),
-    limit(20)
-  );
+  const q = query(collection(db, path), where("operatorUid", "==", uid), limit(20));
   return onSnapshot(
     q,
     (snap) => {
@@ -278,6 +270,6 @@ export function subscribeOperatorAuditLogs(
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, path);
-    }
+    },
   );
 }

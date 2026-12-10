@@ -20,7 +20,7 @@ import {
 
 export async function generateWithTransientRetry<T>(
   fn: () => Promise<T>,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<T> {
   try {
     return await withTimeout(fn(), timeoutMs);
@@ -52,7 +52,7 @@ export async function runGeminiExtractorStage(params: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       }),
-    10000
+    10000,
   );
 
   // Immediate strict Zod validation directly on raw Gemini Extractor JSON output
@@ -60,7 +60,7 @@ export async function runGeminiExtractorStage(params: {
   const extractedParsed = ExtractorOutputSchema.safeParse(extractedJson);
   if (!extractedParsed.success) {
     throw new Error(
-      `Extractor output failed immediate Zod validation: ${extractedParsed.error.issues[0]?.message ?? "invalid schema"}`
+      `Extractor output failed immediate Zod validation: ${extractedParsed.error.issues[0]?.message ?? "invalid schema"}`,
     );
   }
   const extracted = extractedParsed.data;
@@ -106,14 +106,14 @@ export async function runGeminiPrioritizerStage(params: {
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           },
         }),
-      9000
+      9000,
     );
 
     const prioJson: unknown = JSON.parse((prioRes.text ?? "{}").trim());
     const prioParsed = PrioritizerOutputSchema.safeParse(prioJson);
     if (!prioParsed.success) {
       throw new Error(
-        `Prioritizer output failed immediate Zod validation: ${prioParsed.error.issues[0]?.message ?? "invalid schema"}`
+        `Prioritizer output failed immediate Zod validation: ${prioParsed.error.issues[0]?.message ?? "invalid schema"}`,
       );
     }
 
@@ -127,7 +127,7 @@ export async function runGeminiPrioritizerStage(params: {
       prioritized: deterministicPrioritize(
         params.maskedMessage,
         params.extracted,
-        params.promptInjectionDetected
+        params.promptInjectionDetected,
       ),
       source: "deterministic-fallback",
       durationMs: Math.max(1, Date.now() - startedAt),

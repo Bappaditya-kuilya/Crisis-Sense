@@ -15,21 +15,21 @@ function detectLanguage(text: string): DetectedLanguage {
   const lower = text.toLowerCase();
   const hasBengali =
     /(bhaia|dada|barir|niche|gala obdi|jol|atke|achi|hoyeche|pathao|dadu|dida|nouka|rokto|amra|ekhane|taratari|taka|bari|kache|gach|brishti|sobai)/i.test(
-      lower
+      lower,
     );
   const hasHindi =
     /(paani|pani|chhat|bacche|phase|fase|hain|jaldi|madad|bhejo|bhai|log|khoon|chot|naav|bijli|ghar|hum|yahan|kripaya|baadh|parivar|buzurg|saans|takleef)/i.test(
-      lower
+      lower,
     );
   const hasDevanagari = /[\u0900-\u0963\u0966-\u097f]/.test(text);
   const hasBengaliScript = /[\u0980-\u09ff]/.test(text);
   const hasEnglish =
     /\b(water|house|trapped|people|need|ambulance|boat|flood|injured|help|urgent|near|station|school|bridge|road|stranded|families|elderly|pregnant|power|tree)\b/i.test(
-      lower
+      lower,
     );
 
   const count = [hasBengali || hasBengaliScript, hasHindi || hasDevanagari, hasEnglish].filter(
-    Boolean
+    Boolean,
   ).length;
   if (count >= 2) return "Mixed (HI/BN/EN)";
   if (hasBengali || hasBengaliScript) return "Bengali (Romanized)";
@@ -38,7 +38,10 @@ function detectLanguage(text: string): DetectedLanguage {
   return "Unknown";
 }
 
-function extractLocationVerbatim(text: string): { location: string | null; evidence: string | null } {
+function extractLocationVerbatim(text: string): {
+  location: string | null;
+  evidence: string | null;
+} {
   const lower = text.toLowerCase();
 
   // 1. Check specific explicit location phrases with landmarks/wards/sectors (preferring near/at over generic 'in')
@@ -77,9 +80,11 @@ function extractLocationVerbatim(text: string): { location: string | null; evide
           return { location: verbatim, evidence: verbatim };
         }
         const phraseMatch = afterAlias.match(
-          /^[A-Za-z0-9-]+(?:\s+(?:Sector\s+[A-Za-z0-9]+|Ward\s+\d+|Block\s+\d+|primary|railway|station|school|hospital|bridge|ghat|more|road|beach|embankment|bus\s+stand|ferry\s+ghat|market|college|river|sea|central|coastal|rajbari|thermal|wb)){0,4}/i
+          /^[A-Za-z0-9-]+(?:\s+(?:Sector\s+[A-Za-z0-9]+|Ward\s+\d+|Block\s+\d+|primary|railway|station|school|hospital|bridge|ghat|more|road|beach|embankment|bus\s+stand|ferry\s+ghat|market|college|river|sea|central|coastal|rajbari|thermal|wb)){0,4}/i,
         );
-        const verbatim = (phraseMatch ? phraseMatch[0] : text.slice(idx, idx + alias.length)).trim();
+        const verbatim = (
+          phraseMatch ? phraseMatch[0] : text.slice(idx, idx + alias.length)
+        ).trim();
         return { location: verbatim, evidence: verbatim };
       }
     }
@@ -103,7 +108,7 @@ function extractInjuries(text: string): string | null {
   const lower = text.toLowerCase();
   if (
     /(?:\b(?:no\s+injur\w*|nobody\s+(?:is\s+)?(?:hurt|injured)|no\s+one\s+(?:is\s+)?(?:hurt|injured)|not\s+injured|no\s+casualties|kono\s+chot\s+nei|koi\s+chot\s+nahi)\b|कोई\s*(?:चोट|घायल)\s*नहीं|কোনো\s*চোট\s*নেই|কেউ\s*আহত\s*(?:নয়|নয়|হয়নি|হয়নি))/i.test(
-      lower
+      lower,
     )
   ) {
     return null;
@@ -112,7 +117,11 @@ function extractInjuries(text: string): string | null {
   if (/(child injured|baccha.*hurt|bacche.*chot|बच्चा\s*घायल|বাচ্চা\s*আহত)/i.test(lower)) {
     phrases.push("child injured");
   }
-  if (/(head hurt|head injury|sar me chot|mathay chot|सिर\s*में\s*चोट|মাথায়\s*চোট|মাথায়\s*চোট)/i.test(lower)) {
+  if (
+    /(head hurt|head injury|sar me chot|mathay chot|सिर\s*में\s*चोट|মাথায়\s*চোট|মাথায়\s*চোট)/i.test(
+      lower,
+    )
+  ) {
     phrases.push("head injury");
   }
   if (/(bleeding|rokto|khoon|खून|रक्त|রক্ত)/i.test(lower)) {
@@ -124,7 +133,11 @@ function extractInjuries(text: string): string | null {
   if (/(fracture|leg broken|haddi|हड्डी|হাড়\s*ভাঙা)/i.test(lower)) {
     phrases.push("suspected fracture");
   }
-  if (/(chest pain|heart|oxygen|breathing|saans\s+lene|सीने\s*में\s*दर्द|सांस|ऑक्सीजन|শ্বাসকষ্ট|অক্সিজেন)/i.test(lower)) {
+  if (
+    /(chest pain|heart|oxygen|breathing|saans\s+lene|सीने\s*में\s*दर्द|सांस|ऑक्सीजन|শ্বাসকষ্ট|অক্সিজেন)/i.test(
+      lower,
+    )
+  ) {
     phrases.push("respiratory/cardiac distress");
   }
   if (/(pregnant|labour|labor pain|गर्भवती|प्रसव|গর্ভবতী|প্রসব)/i.test(lower)) {
@@ -133,7 +146,7 @@ function extractInjuries(text: string): string | null {
   if (
     phrases.length === 0 &&
     /(dadu hurt|old man injured|one person injured|1 person injured|injured|hurt hoyeche|chot lagi|घायल|चोट|আহত|চোট)/i.test(
-      lower
+      lower,
     )
   ) {
     phrases.push("injured person reported");
@@ -144,23 +157,37 @@ function extractInjuries(text: string): string | null {
 function extractResourcesNeeded(text: string): string[] {
   const lower = text.toLowerCase();
   const res: string[] = [];
-  if (/(boat|nouka|naav|gala obdi|trapped|atke|phase|fase|flood|jol|paani|नाव|नौका|पानी|बाढ़|নৌকা|জল|বন্যা|আটকে)/i.test(lower)) {
+  if (
+    /(boat|nouka|naav|gala obdi|trapped|atke|phase|fase|flood|jol|paani|नाव|नौका|पानी|बाढ़|নৌকা|জল|বন্যা|আটকে)/i.test(
+      lower,
+    )
+  ) {
     res.push("Rescue Boat");
   }
   if (
     /(ambulance|bleeding|injured|hurt|oxygen|doctor|pregnant|unconscious|insulin|medicine|एम्बुलेंस|खून|घायल|बेहोश|गर्भवती|ऑक्सीजन|অ্যাম্বুলেন্স|রক্ত|আহত|অজ্ঞান|গর্ভবতী|অক্সিজেন)/i.test(
-      lower
+      lower,
     )
   ) {
     res.push("Ambulance / Medical Team");
   }
-  if (/(wire|electric|current|shock|bijli|transformer|बिजली|तार|करंट|বিদ্যুৎ|তার|কারেন্ট)/i.test(lower)) {
+  if (
+    /(wire|electric|current|shock|bijli|transformer|बिजली|तार|करंट|বিদ্যুৎ|তার|কারেন্ট)/i.test(lower)
+  ) {
     res.push("Power Isolation Crew");
   }
-  if (/(drinking water|food|ration|milk|baby food|medicine|insulin|पीने\s*का\s*पानी|खाना|राशन|পানীয়\s*জল|খাবার|ওষুধ)/i.test(lower)) {
+  if (
+    /(drinking water|food|ration|milk|baby food|medicine|insulin|पीने\s*का\s*पानी|खाना|राशन|পানীয়\s*জল|খাবার|ওষুধ)/i.test(
+      lower,
+    )
+  ) {
     res.push("Drinking Water & Relief Kit");
   }
-  if (/(tree|gach|ped|road block|embankment|bridge|collapse|debris|पेड़|सड़क\s*बंद|গাছ|রাস্তা\s*বন্ধ|বাঁধ)/i.test(lower)) {
+  if (
+    /(tree|gach|ped|road block|embankment|bridge|collapse|debris|पेड़|सड़क\s*बंद|গাছ|রাস্তা\s*বন্ধ|বাঁধ)/i.test(
+      lower,
+    )
+  ) {
     res.push("Debris / Engineering Team");
   }
   return res.slice(0, 6);
@@ -169,7 +196,7 @@ function extractResourcesNeeded(text: string): string[] {
 function detectPrank(text: string): boolean {
   const lower = text.toLowerCase();
   return /(free biryani|send helicopter for pizza|lol|lmao|haha|prank|just testing|test message 123|free wifi|netflix|मजाक|মজা\s*করছি)/i.test(
-    lower
+    lower,
   );
 }
 
@@ -225,7 +252,7 @@ export function runDeterministicFallback(params: {
   const suggested_resources = buildSuggestedResources(
     audited.cleaned,
     audited.urgency,
-    maskedMessage
+    maskedMessage,
   );
 
   const duration = Math.max(2, Date.now() - start);

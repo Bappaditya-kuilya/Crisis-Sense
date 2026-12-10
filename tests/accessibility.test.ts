@@ -55,7 +55,7 @@ test("prompt registry: semantic versions, 7 pipeline modules, and changelogs are
     assert.equal(
       fs.existsSync(path.resolve(process.cwd(), mod.module_path)),
       true,
-      `Missing prompt module file: ${mod.module_path}`
+      `Missing prompt module file: ${mod.module_path}`,
     );
   }
 });

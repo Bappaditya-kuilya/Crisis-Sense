@@ -103,16 +103,22 @@ export function SitRepModal({
             <>
               {/* Suggestion-only guardrail banner */}
               <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-500/30 px-4 py-2.5 flex items-center gap-2.5 text-[12.5px] font-medium text-amber-950 dark:text-amber-200">
-                <ShieldCheck className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
+                <ShieldCheck
+                  className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>
-                  Suggestion-only decision support brief — human incident commander approval is required before any field unit dispatch.
+                  Suggestion-only decision support brief — human incident commander approval is
+                  required before any field unit dispatch.
                 </span>
               </div>
 
               {/* Executive Snapshot Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5">
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">Active Clusters</div>
+                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">
+                    Active Clusters
+                  </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
                     {sitrep.total_active_incidents}
                   </div>
@@ -121,14 +127,20 @@ export function SitRepModal({
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5">
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">Citizens Reported</div>
+                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">
+                    Citizens Reported
+                  </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
                     {sitrep.total_estimated_affected}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Grounded counts only</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Grounded counts only
+                  </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5">
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">Verified Map Pins</div>
+                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">
+                    Verified Map Pins
+                  </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {sitrep.verified_pins_count}
                   </div>
@@ -137,7 +149,9 @@ export function SitRepModal({
                   </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-3.5">
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">Safety Guardrails</div>
+                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 font-medium">
+                    Safety Guardrails
+                  </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
                     {sitrep.pii_entities_masked_total}
                   </div>
@@ -151,14 +165,21 @@ export function SitRepModal({
               <div>
                 <h3 className="font-display text-[14px] font-bold text-slate-900 dark:text-slate-100 mb-2.5 flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-[#E54D3D]" aria-hidden="true" />
-                  <span>Priority P0 / P1 Operational Hotspots ({sitrep.critical_hotspots.length})</span>
+                  <span>
+                    Priority P0 / P1 Operational Hotspots ({sitrep.critical_hotspots.length})
+                  </span>
                 </h3>
                 {sitrep.critical_hotspots.length === 0 ? (
-                  <p className="text-[13px] text-slate-500 dark:text-slate-400">No Critical or High incidents active.</p>
+                  <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                    No Critical or High incidents active.
+                  </p>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
                     {sitrep.critical_hotspots.map((h) => (
-                      <div key={h.id} className="px-4 py-3 bg-white dark:bg-slate-900/60 text-[12.5px]">
+                      <div
+                        key={h.id}
+                        className="px-4 py-3 bg-white dark:bg-slate-900/60 text-[12.5px]"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-semibold text-slate-900 dark:text-slate-100">
                             <span
@@ -195,7 +216,9 @@ export function SitRepModal({
                         key={r.resource}
                         className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 text-[12.5px]"
                       >
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{r.resource}</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          {r.resource}
+                        </span>
                         <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                           {r.incidents_needing} incident{r.incidents_needing === 1 ? "" : "s"}
                         </span>
@@ -209,8 +232,13 @@ export function SitRepModal({
               {sitrep.unlocated_callbacks.length > 0 && (
                 <div>
                   <h3 className="font-display text-[14px] font-bold text-slate-900 dark:text-slate-100 mb-2 flex items-center gap-1.5">
-                    <MapPinOff className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                    <span>Unlocated Reports Requiring Callback ({sitrep.unlocated_callbacks.length})</span>
+                    <MapPinOff
+                      className="w-4 h-4 text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Unlocated Reports Requiring Callback ({sitrep.unlocated_callbacks.length})
+                    </span>
                   </h3>
                   <div className="space-y-2">
                     {sitrep.unlocated_callbacks.map((u) => (
@@ -218,7 +246,9 @@ export function SitRepModal({
                         key={u.id}
                         className="rounded-xl bg-amber-50/60 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-500/30 px-3.5 py-2.5 text-[12.5px] text-slate-800 dark:text-slate-200"
                       >
-                        <span className="font-semibold text-amber-950 dark:text-amber-300">[{u.urgency}]</span>{" "}
+                        <span className="font-semibold text-amber-950 dark:text-amber-300">
+                          [{u.urgency}]
+                        </span>{" "}
                         {u.headline}
                       </div>
                     ))}
@@ -243,7 +273,10 @@ export function SitRepModal({
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <Check
+                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
                   <span>Copied Brief</span>
                 </>
               ) : (

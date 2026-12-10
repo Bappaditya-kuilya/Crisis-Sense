@@ -22,11 +22,7 @@ interface UseModalFocusTrapOptions {
  * - Closes on Escape key
  * - Cycles Tab / Shift+Tab within the dialog container
  */
-export function useModalFocusTrap({
-  open,
-  onClose,
-  containerRef,
-}: UseModalFocusTrapOptions): void {
+export function useModalFocusTrap({ open, onClose, containerRef }: UseModalFocusTrapOptions): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -39,7 +35,7 @@ export function useModalFocusTrap({
     const container = containerRef.current;
     if (container) {
       const focusables = Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
       ).filter((el) => el.offsetParent !== null);
       if (focusables.length > 0) {
         focusables[0].focus();
@@ -60,9 +56,9 @@ export function useModalFocusTrap({
       const root = containerRef.current;
       if (!root) return;
 
-      const focusables = Array.from(
-        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null);
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null,
+      );
 
       if (focusables.length === 0) {
         event.preventDefault();

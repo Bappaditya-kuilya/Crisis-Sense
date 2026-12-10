@@ -9,11 +9,7 @@ interface TrustPanelWidgetProps {
   t: UiDictionary;
 }
 
-export function TrustPanelWidget({
-  evalSummary,
-  onViewDetails,
-  t,
-}: TrustPanelWidgetProps) {
+export function TrustPanelWidget({ evalSummary, onViewDetails, t }: TrustPanelWidgetProps) {
   const accuracy = evalSummary?.urgency_accuracy_pct ?? 96.0;
   const hallucination = evalSummary?.hallucination_rate_pct ?? 0.0;
   const extraction = evalSummary?.extraction_success_pct ?? 96.0;
@@ -23,13 +19,15 @@ export function TrustPanelWidget({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - Math.min(100, Math.max(0, accuracy)) / 100);
 
-  const trendData = (evalSummary?.category_breakdown ?? [
-    { category: "Critical", accuracy: 92, total: 5 },
-    { category: "Medical", accuracy: 95, total: 5 },
-    { category: "Stranded", accuracy: 96, total: 5 },
-    { category: "Null Loc", accuracy: 100, total: 5 },
-    { category: "Adversarial", accuracy: 100, total: 5 },
-  ]).map((item, idx) => ({
+  const trendData = (
+    evalSummary?.category_breakdown ?? [
+      { category: "Critical", accuracy: 92, total: 5 },
+      { category: "Medical", accuracy: 95, total: 5 },
+      { category: "Stranded", accuracy: 96, total: 5 },
+      { category: "Null Loc", accuracy: 100, total: 5 },
+      { category: "Adversarial", accuracy: 100, total: 5 },
+    ]
+  ).map((item, idx) => ({
     idx: idx + 1,
     name: item.category,
     score: item.accuracy,
@@ -42,7 +40,10 @@ export function TrustPanelWidget({
     >
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-[18px] h-[18px] text-slate-900 dark:text-slate-100" aria-hidden="true" />
+          <ShieldCheck
+            className="w-[18px] h-[18px] text-slate-900 dark:text-slate-100"
+            aria-hidden="true"
+          />
           <h2 className="font-display text-[15.5px] font-bold text-slate-900 dark:text-slate-100">
             {t.trustPanel}
           </h2>
@@ -99,13 +100,17 @@ export function TrustPanelWidget({
             <div className="font-display text-[18px] font-bold text-slate-900 dark:text-slate-100 tabular-nums leading-none">
               {hallucination.toFixed(1)}%
             </div>
-            <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400">{t.hallucinationRate}</div>
+            <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400">
+              {t.hallucinationRate}
+            </div>
           </div>
           <div>
             <div className="font-display text-[18px] font-bold text-slate-900 dark:text-slate-100 tabular-nums leading-none">
               {extraction.toFixed(1)}%
             </div>
-            <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400">{t.extractionSuccess}</div>
+            <div className="mt-1 text-[11.5px] text-slate-500 dark:text-slate-400">
+              {t.extractionSuccess}
+            </div>
           </div>
         </div>
 

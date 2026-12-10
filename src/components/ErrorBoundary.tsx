@@ -32,7 +32,8 @@ export class ErrorBoundary extends React.Component<
               <span>CrisisSense Interface Recovery</span>
             </div>
             <p className="mt-2.5 text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              A component encountered an unexpected runtime error. Your triage queue and backend records remain safe.
+              A component encountered an unexpected runtime error. Your triage queue and backend
+              records remain safe.
             </p>
             <button
               type="button"

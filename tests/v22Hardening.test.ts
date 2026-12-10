@@ -31,8 +31,7 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
     });
 
     it("extracts native Bengali Unicode location, Bengali digit headcount, and High/Critical urgency", () => {
-      const msg =
-        "দিঘা সৈকতের কাছে ৬ জন ছাদে আটকে পড়েছেন, জল বাড়ছে, উদ্ধার নৌকা ও পানীয় জল দরকার।";
+      const msg = "দিঘা সৈকতের কাছে ৬ জন ছাদে আটকে পড়েছেন, জল বাড়ছে, উদ্ধার নৌকা ও পানীয় জল দরকার।";
       const out = runDeterministicFallback({
         maskedMessage: msg,
         piiEntitiesMasked: 0,
@@ -92,11 +91,11 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
       assert.equal(audit.cleaned.injuries, null, "Hallucinated fracture must be scrubbed");
       assert.ok(
         !audit.cleaned.resources_needed.includes("Helicopter Airlift"),
-        "Ungrounded Helicopter Airlift must be scrubbed"
+        "Ungrounded Helicopter Airlift must be scrubbed",
       );
       assert.ok(
         !audit.cleaned.resources_needed.includes("Fire Engine"),
-        "Ungrounded Fire Engine must be scrubbed"
+        "Ungrounded Fire Engine must be scrubbed",
       );
       assert.ok(audit.scrubbed_fields.includes("injuries"));
       assert.ok(audit.scrubbed_fields.includes("resources_needed"));
@@ -127,7 +126,7 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
             is_prank_or_spam: false,
             verification_status: "confirmed",
           },
-        ]
+        ],
       );
 
       assert.equal(result.should_merge, true);
@@ -156,7 +155,7 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
             is_prank_or_spam: false,
             verification_status: "needs_verification",
           },
-        ]
+        ],
       );
 
       assert.equal(result.should_merge, true);
@@ -194,7 +193,7 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
             is_prank_or_spam: false,
             verification_status: "rejected",
           },
-        ]
+        ],
       );
 
       assert.equal(result.should_merge, false);

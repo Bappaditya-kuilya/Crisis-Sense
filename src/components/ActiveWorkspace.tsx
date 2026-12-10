@@ -24,29 +24,27 @@ import type { OperatorUserInfo } from "../hooks/useOperatorAuth";
 import { DashboardWorkspace } from "./DashboardWorkspace";
 import { IncidentQueue } from "./IncidentQueue";
 
-const VerifiedMap = lazy(() =>
-  import("./VerifiedMap").then((m) => ({ default: m.VerifiedMap }))
-);
+const VerifiedMap = lazy(() => import("./VerifiedMap").then((m) => ({ default: m.VerifiedMap })));
 const IntakeWorkbench = lazy(() =>
-  import("./IntakeWorkbench").then((m) => ({ default: m.IntakeWorkbench }))
+  import("./IntakeWorkbench").then((m) => ({ default: m.IntakeWorkbench })),
 );
 const CommandChatView = lazy(() =>
-  import("./CommandChatView").then((m) => ({ default: m.CommandChatView }))
+  import("./CommandChatView").then((m) => ({ default: m.CommandChatView })),
 );
 const ResourcesBoardView = lazy(() =>
-  import("./ResourcesBoardView").then((m) => ({ default: m.ResourcesBoardView }))
+  import("./ResourcesBoardView").then((m) => ({ default: m.ResourcesBoardView })),
 );
 const AdvisoriesView = lazy(() =>
-  import("./AdvisoriesView").then((m) => ({ default: m.AdvisoriesView }))
+  import("./AdvisoriesView").then((m) => ({ default: m.AdvisoriesView })),
 );
 const TrustAnalyticsView = lazy(() =>
-  import("./TrustAnalyticsView").then((m) => ({ default: m.TrustAnalyticsView }))
+  import("./TrustAnalyticsView").then((m) => ({ default: m.TrustAnalyticsView })),
 );
 const SimulationView = lazy(() =>
-  import("./SimulationView").then((m) => ({ default: m.SimulationView }))
+  import("./SimulationView").then((m) => ({ default: m.SimulationView })),
 );
 const SettingsView = lazy(() =>
-  import("./SettingsView").then((m) => ({ default: m.SettingsView }))
+  import("./SettingsView").then((m) => ({ default: m.SettingsView })),
 );
 
 function SectionSkeleton({ heightClass = "h-[460px]" }: { heightClass?: string }) {
@@ -208,7 +206,7 @@ export function ActiveWorkspace(props: ActiveWorkspaceProps) {
 
   if (activeSection === "map") {
     const withheldClusters = clusters.filter(
-      (c) => c.verification_status !== "rejected" && !isMapEligibleIncident(c)
+      (c) => c.verification_status !== "rejected" && !isMapEligibleIncident(c),
     );
 
     return (

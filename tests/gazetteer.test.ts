@@ -46,12 +46,12 @@ test("Local gazetteer matches edit-distance-1 typos safely", () => {
     assert.equal(resolved.match_type, "typo_ed1");
     assert.ok(
       resolved.canonical.startsWith(expectedPrefix),
-      `Expected canonical starting with ${expectedPrefix}, got ${resolved.canonical}`
+      `Expected canonical starting with ${expectedPrefix}, got ${resolved.canonical}`,
     );
   }
 
   const tokenMatch = findTypoTolerantGazetteerMatch(
-    "Help! Water entering ground floor at Kontai, 4 people trapped."
+    "Help! Water entering ground floor at Kontai, 4 people trapped.",
   );
   assert.ok(tokenMatch);
   assert.equal(tokenMatch.matchedToken, "Kontai");
@@ -70,7 +70,7 @@ test("Unknown villages strictly return null coordinates (lat: null, lng: null)",
     assert.equal(
       resolveKnownCoordinates(place),
       null,
-      `Unknown village "${place}" must strictly return null`
+      `Unknown village "${place}" must strictly return null`,
     );
   }
 
@@ -93,5 +93,9 @@ test("Unknown villages strictly return null coordinates (lat: null, lng: null)",
 
   assert.equal(saved.lat, null, "Unknown village must persist lat: null");
   assert.equal(saved.lng, null, "Unknown village must persist lng: null");
-  assert.equal(saved.location_verified, false, "Unknown village must stay withheld from verified map");
+  assert.equal(
+    saved.location_verified,
+    false,
+    "Unknown village must stay withheld from verified map",
+  );
 });

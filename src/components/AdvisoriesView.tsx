@@ -1,12 +1,5 @@
 import React, { useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Megaphone,
-  Radio,
-  Send,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Megaphone, Radio, Send, ShieldCheck } from "lucide-react";
 import type { AdvisorySeverity, PublicAdvisory } from "../types/incident";
 import type { UiLanguage } from "../i18n/translations";
 
@@ -121,7 +114,9 @@ export function AdvisoriesView({
     e.preventDefault();
     setStatusMessage(null);
     if (!titleEn.trim() || !bodyEn.trim()) {
-      setStatusMessage("Enter at least an English headline and advisory message before publishing.");
+      setStatusMessage(
+        "Enter at least an English headline and advisory message before publishing.",
+      );
       return;
     }
     if (!humanConfirmed) {
@@ -148,7 +143,9 @@ export function AdvisoriesView({
       setBodyHi("");
       setBodyBn("");
       setHumanConfirmed(false);
-      setStatusMessage("Advisory broadcast live to Control Room, Notification Center, and Citizen SOS Portal.");
+      setStatusMessage(
+        "Advisory broadcast live to Control Room, Notification Center, and Citizen SOS Portal.",
+      );
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Failed to publish advisory.");
     } finally {
@@ -175,12 +172,15 @@ export function AdvisoriesView({
             Multilingual Flood &amp; Evacuation Advisories
           </h1>
           <p className="mt-1 text-[13.5px] text-slate-600 dark:text-slate-400">
-            Broadcast human-approved English, Hindi, and Bengali emergency bulletins directly to the Control Room and Citizen SOS Portal.
+            Broadcast human-approved English, Hindi, and Bengali emergency bulletins directly to the
+            Control Room and Citizen SOS Portal.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 px-3.5 py-2 text-[12.5px] font-semibold text-rose-800 dark:text-rose-200 tabular-nums">
           <Radio className="w-4 h-4 text-[#E54D3D]" aria-hidden="true" />
-          <span>{activeCount} Active Broadcast{activeCount === 1 ? "" : "s"}</span>
+          <span>
+            {activeCount} Active Broadcast{activeCount === 1 ? "" : "s"}
+          </span>
         </div>
       </div>
 
@@ -331,7 +331,8 @@ export function AdvisoriesView({
                 className="mt-0.5 w-4 h-4 accent-[#E54D3D]"
               />
               <span className="text-[12px] font-medium text-amber-950 dark:text-amber-200 leading-snug">
-                I confirm this alert has been verified by a human duty officer for prototype broadcast (never auto-triggered by AI).
+                I confirm this alert has been verified by a human duty officer for prototype
+                broadcast (never auto-triggered by AI).
               </span>
             </label>
 
@@ -357,13 +358,11 @@ export function AdvisoriesView({
         </section>
 
         {/* Live Advisories Board */}
-        <section
-          aria-label="Published Advisories Feed"
-          className="lg:col-span-7 space-y-3"
-        >
+        <section aria-label="Published Advisories Feed" className="lg:col-span-7 space-y-3">
           {advisories.length === 0 ? (
             <div className="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 p-8 text-center text-[13px] text-slate-500 dark:text-slate-400">
-              No advisories published yet. Use a verified template on the left to broadcast a multilingual bulletin.
+              No advisories published yet. Use a verified template on the left to broadcast a
+              multilingual bulletin.
             </div>
           ) : (
             advisories.map((adv) => {
@@ -443,18 +442,25 @@ export function AdvisoriesView({
                   {/* Trilingual Parity Preview */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11.5px] text-slate-600 dark:text-slate-400">
                     <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">हिन्दी:</span>{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        हिन्दी:
+                      </span>{" "}
                       {adv.title_hi || adv.title_en}
                     </div>
                     <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">বাংলা:</span>{" "}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        বাংলা:
+                      </span>{" "}
                       {adv.title_bn || adv.title_en}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <ShieldCheck
+                        className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
                       Published by {adv.published_by}
                     </span>
                     <span>

@@ -93,7 +93,9 @@ export function NotificationCenterDrawer({
                   className={`w-3 h-3 ${sseConnected ? "text-emerald-500" : "text-amber-500"}`}
                   aria-hidden="true"
                 />
-                <span>{sseConnected ? "Real-Time Stream Connected" : "Reconnecting Stream..."}</span>
+                <span>
+                  {sseConnected ? "Real-Time Stream Connected" : "Reconnecting Stream..."}
+                </span>
               </div>
             </div>
           </div>
@@ -134,7 +136,10 @@ export function NotificationCenterDrawer({
             className="mx-4 mt-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-amber-100/70 dark:hover:bg-amber-950/60 transition-colors"
           >
             <div className="flex items-center gap-2 text-[12.5px] font-semibold text-amber-900 dark:text-amber-200">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <ShieldAlert
+                className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+                aria-hidden="true"
+              />
               <span>{pendingVerifyCount} report(s) awaiting human verification</span>
             </div>
             <span className="text-[11.5px] font-bold text-amber-800 dark:text-amber-300 shrink-0">
@@ -162,7 +167,8 @@ export function NotificationCenterDrawer({
         <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-2">
           {items.length === 0 ? (
             <div className="py-12 text-center text-[13px] text-slate-500 dark:text-slate-400">
-              No live alerts yet. New distress reports, Citizen SOS alerts, and advisories will stream here instantly.
+              No live alerts yet. New distress reports, Citizen SOS alerts, and advisories will
+              stream here instantly.
             </div>
           ) : (
             items.map((item) => {

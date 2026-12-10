@@ -30,7 +30,8 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
         id: string;
         location: string | null;
         location_verified: boolean;
-        verification_status: "needs_verification" | "confirmed" | "edited" | "rejected" | "resolved";
+        verification_status:
+          "needs_verification" | "confirmed" | "edited" | "rejected" | "resolved";
         lat: number | null;
         lng: number | null;
       }>;
@@ -42,12 +43,12 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
         assert.equal(
           c.location_verified,
           false,
-          `Seeded unverified incident ${c.id} must NOT have location_verified=true`
+          `Seeded unverified incident ${c.id} must NOT have location_verified=true`,
         );
         assert.equal(
           isMapEligibleIncident(c),
           false,
-          `Seeded unverified incident ${c.id} must NOT be map-eligible`
+          `Seeded unverified incident ${c.id} must NOT be map-eligible`,
         );
       }
     }
@@ -72,7 +73,8 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
         id: string;
         location: string | null;
         location_verified: boolean;
-        verification_status: "needs_verification" | "confirmed" | "edited" | "rejected" | "resolved";
+        verification_status:
+          "needs_verification" | "confirmed" | "edited" | "rejected" | "resolved";
         needs_human_verification: boolean;
         lat: number | null;
         lng: number | null;
@@ -87,7 +89,7 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
     assert.equal(
       created.location_verified,
       false,
-      "Newly triaged AI report must NEVER auto-pin before human confirmation"
+      "Newly triaged AI report must NEVER auto-pin before human confirmation",
     );
     assert.equal(created.lat, null, "Coordinates must remain null until operator confirms");
     assert.equal(created.lng, null, "Coordinates must remain null until operator confirms");
@@ -95,7 +97,7 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
     assert.equal(
       triageBody.stats.verified_map_pins,
       pinsBefore,
-      "verified_map_pins must NOT increase before human verification"
+      "verified_map_pins must NOT increase before human verification",
     );
 
     // 3. Operator confirms the incident -> now gazetteer coords resolve and pin appears
@@ -108,7 +110,7 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
           action: "confirm",
           note: "Confirmed Haldia Sector B flood via ward volunteer callback.",
         }),
-      }
+      },
     );
     assert.equal(confirmRes.status, 200);
     const confirmBody = (await confirmRes.json()) as {
@@ -129,7 +131,7 @@ test("Strict Human-Verification Map Gate: newly triaged reports stay unmapped un
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reopen", note: "Location discrepancy reported." }),
-      }
+      },
     );
     assert.equal(reopenRes.status, 200);
     const reopenBody = (await reopenRes.json()) as {
@@ -166,7 +168,7 @@ test("Cloud Run single-hop trust proxy isolates distinct client buckets while bl
     assert.equal(
       spoofedBlocked.status,
       429,
-      "Prepending spoofed X-Forwarded-For IPs must NOT bypass Cloud Run single-hop rate limiter"
+      "Prepending spoofed X-Forwarded-For IPs must NOT bypass Cloud Run single-hop rate limiter",
     );
 
     // Distinct real Client B behind the same Cloud Run LB gets its own fresh bucket (200)
@@ -177,7 +179,7 @@ test("Cloud Run single-hop trust proxy isolates distinct client buckets while bl
     assert.equal(
       clientB.status,
       200,
-      "Distinct Cloud Run client IP must NOT share rate-limit bucket with Client A"
+      "Distinct Cloud Run client IP must NOT share rate-limit bucket with Client A",
     );
   } finally {
     server.close();
@@ -215,7 +217,7 @@ test("Optional OPERATOR_API_KEY guards operator write routes with constant-time 
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "confirm" }),
-      }
+      },
     );
     assert.equal(unauthVerify.status, 401);
 
@@ -244,7 +246,7 @@ test("Optional OPERATOR_API_KEY guards operator write routes with constant-time 
           "X-Operator-Key": "wrong-token",
         },
         body: JSON.stringify({ action: "confirm" }),
-      }
+      },
     );
     assert.equal(wrongKeyRes.status, 401);
 
@@ -258,7 +260,7 @@ test("Optional OPERATOR_API_KEY guards operator write routes with constant-time 
           "X-Operator-Key": "test-control-room-secret-2026",
         },
         body: JSON.stringify({ action: "confirm" }),
-      }
+      },
     );
     assert.equal(validKeyRes.status, 200);
 

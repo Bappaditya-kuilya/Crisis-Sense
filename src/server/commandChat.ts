@@ -51,7 +51,8 @@ export const CHAT_PERSONAS: Record<CommandChatRole, ChatPersonaConfig> = {
   advisory_drafter: {
     id: "advisory_drafter",
     title: "Multilingual Advisory Drafter",
-    subtitle: "Drafts calm, clear EN / Hindi / Bengali evacuation alerts grounded in open shelters.",
+    subtitle:
+      "Drafts calm, clear EN / Hindi / Bengali evacuation alerts grounded in open shelters.",
     defaultModel: "gemini-4-hydrogen",
     systemRole: [
       "You are the CrisisSense Public Information & Multilingual Advisory Drafter for coastal West Bengal.",
@@ -116,12 +117,12 @@ export function buildOperationalContextBlock(ctx: LiveOperationalContext): {
 
   const openResources = ctx.resources.map(
     (r) =>
-      `- ${r.name} (${r.type}, ${r.district}): ${r.status} — ${r.occupied_count}/${r.total_capacity} occupied (${Math.max(0, r.total_capacity - r.occupied_count)} open)`
+      `- ${r.name} (${r.type}, ${r.district}): ${r.status} — ${r.occupied_count}/${r.total_capacity} occupied (${Math.max(0, r.total_capacity - r.occupied_count)} open)`,
   );
 
   const unitLines = ctx.units.map(
     (u) =>
-      `- ${u.callsign} (${u.unit_type}, base ${u.home_base}, crew ${u.crew_size}): ${u.status}${u.assigned_location ? ` @ ${u.assigned_location}` : ""}`
+      `- ${u.callsign} (${u.unit_type}, base ${u.home_base}, crew ${u.crew_size}): ${u.status}${u.assigned_location ? ` @ ${u.assigned_location}` : ""}`,
   );
 
   const activeAdvisories = ctx.advisories
@@ -134,7 +135,7 @@ export function buildOperationalContextBlock(ctx: LiveOperationalContext): {
     : "Live coastal weather snapshot currently unavailable.";
 
   const openShelters = ctx.resources.filter(
-    (r) => r.type === "shelter" && r.status !== "Full"
+    (r) => r.type === "shelter" && r.status !== "Full",
   ).length;
 
   const promptBlock = [
@@ -166,10 +167,7 @@ export function buildOperationalContextBlock(ctx: LiveOperationalContext): {
   };
 }
 
-export function buildSystemInstruction(
-  persona: CommandChatRole,
-  contextBlock: string
-): string {
+export function buildSystemInstruction(persona: CommandChatRole, contextBlock: string): string {
   const config = CHAT_PERSONAS[persona];
   return [
     config.systemRole,
@@ -186,9 +184,7 @@ export function toGeminiChatHistory(history: CommandChatTurn[]): Content[] {
   const normalized: Content[] = [];
   for (const turn of history.slice(-24)) {
     const cleanText =
-      turn.role === "user"
-        ? runSecurityGuard(turn.text).sanitized_text.trim()
-        : turn.text.trim();
+      turn.role === "user" ? runSecurityGuard(turn.text).sanitized_text.trim() : turn.text.trim();
     if (!cleanText) continue;
     normalized.push({
       role: turn.role,
@@ -274,7 +270,9 @@ export async function runCommandChatTurn(params: {
   const personaConfig = CHAT_PERSONAS[params.persona];
   const envDefault =
     params.persona === "rapid_field_guide" ? getGeminiFastModel() : getGeminiModel();
-  const selectedModel = (params.model ?? envDefault ?? personaConfig.defaultModel) as CommandChatModel;
+  const selectedModel = (params.model ??
+    envDefault ??
+    personaConfig.defaultModel) as CommandChatModel;
   const guarded = runSecurityGuard(params.message);
   const { promptBlock, summary } = buildOperationalContextBlock(params.context);
   const systemInstruction = buildSystemInstruction(params.persona, promptBlock);
@@ -342,7 +340,9 @@ export async function streamCommandChatTurn(params: {
   const personaConfig = CHAT_PERSONAS[params.persona];
   const envDefault =
     params.persona === "rapid_field_guide" ? getGeminiFastModel() : getGeminiModel();
-  const selectedModel = (params.model ?? envDefault ?? personaConfig.defaultModel) as CommandChatModel;
+  const selectedModel = (params.model ??
+    envDefault ??
+    personaConfig.defaultModel) as CommandChatModel;
   const guarded = runSecurityGuard(params.message);
   const { promptBlock, summary } = buildOperationalContextBlock(params.context);
   const systemInstruction = buildSystemInstruction(params.persona, promptBlock);

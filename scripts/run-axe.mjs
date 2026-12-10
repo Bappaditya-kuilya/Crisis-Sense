@@ -219,7 +219,7 @@ async function main() {
       await waitForHealth(baseUrl);
     } catch (err) {
       throw new Error(
-        `${err instanceof Error ? err.message : String(err)}${stderrBuf ? `\nServer stderr:\n${stderrBuf}` : ""}`
+        `${err instanceof Error ? err.message : String(err)}${stderrBuf ? `\nServer stderr:\n${stderrBuf}` : ""}`,
       );
     }
   }
@@ -236,7 +236,7 @@ async function main() {
       const count = r.violations.length;
       totalViolations += count;
       console.log(
-        `[${count === 0 ? "PASS" : "FAIL"}] ${r.route} (${r.path}): ${count} violations, ${r.passes} rules passed`
+        `[${count === 0 ? "PASS" : "FAIL"}] ${r.route} (${r.path}): ${count} violations, ${r.passes} rules passed`,
       );
       for (const v of r.violations) {
         console.error(`  - [${v.impact ?? "unknown"}] ${v.id}: ${v.help}`);
@@ -248,7 +248,9 @@ async function main() {
         }
       }
     }
-    console.log(`Total WCAG 2.1 A/AA violations across ${results.length} views: ${totalViolations}\n`);
+    console.log(
+      `Total WCAG 2.1 A/AA violations across ${results.length} views: ${totalViolations}\n`,
+    );
 
     if (totalViolations > 0) {
       process.exitCode = 1;

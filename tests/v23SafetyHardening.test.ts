@@ -89,7 +89,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
       assert.equal(res.incident.needs_human_verification, true);
       assert.ok(
         res.incident.verification_reasons.some((r) => /life-safety.*floor/i.test(r)),
-        `Expected life-safety floor reason, got: ${res.incident.verification_reasons.join("; ")}`
+        `Expected life-safety floor reason, got: ${res.incident.verification_reasons.join("; ")}`,
       );
     });
 
@@ -113,7 +113,8 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
     });
 
     it("lifts live LLM under-triage of Critical medical/flood distress via deterministic life-safety floor", () => {
-      const msg = "Pregnant woman in active labour pain near Ramnagar hospital road, flooded outside";
+      const msg =
+        "Pregnant woman in active labour pain near Ramnagar hospital road, flooded outside";
       const extracted: ExtractorOutput = {
         language: "English",
         headline: "Pregnant woman in labour near Ramnagar",
@@ -180,7 +181,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           headline: "Water rising at Haldia Sector B",
         },
         existing,
-        now
+        now,
       );
       assert.equal(decision.should_merge, false);
     });
@@ -209,7 +210,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           headline: "Flooding at Haldia Sector B",
         },
         existing,
-        now
+        now,
       );
       assert.equal(decision.should_merge, false);
     });
@@ -238,7 +239,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           headline: "Flood at Kholakhali Unknown Hamlet",
         },
         existing,
-        now
+        now,
       );
       assert.equal(decision.should_merge, false);
       assert.match(decision.reason, /Spatial safety gate/i);
@@ -268,7 +269,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           headline: "Need boat at Durgachak Sector B school",
         },
         existing,
-        now
+        now,
       );
       assert.equal(decision.should_merge, true);
       assert.equal(decision.target_cluster_id, "inc-active-near");
@@ -293,7 +294,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           is_prank_or_spam: false,
           confidence: 1.4,
         }).success,
-        false
+        false,
       );
 
       assert.equal(
@@ -308,7 +309,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           is_prank_or_spam: false,
           confidence: 0.7,
         }).success,
-        false
+        false,
       );
 
       assert.equal(
@@ -323,7 +324,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           is_prank_or_spam: false,
           confidence: 0.8,
         }).success,
-        false
+        false,
       );
     });
 
@@ -334,7 +335,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           priority_score: 95,
           reason: "Invalid urgency tier.",
         }).success,
-        false
+        false,
       );
       assert.equal(
         PrioritizerOutputSchema.safeParse({
@@ -342,7 +343,7 @@ describe("v2.3.0 Safety Hardening: Verbatim Grounding, Life-Safety Floor, Spatia
           priority_score: 120,
           reason: "Score exceeds 100.",
         }).success,
-        false
+        false,
       );
     });
   });

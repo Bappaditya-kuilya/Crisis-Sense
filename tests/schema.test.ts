@@ -15,11 +15,11 @@ test("held-out 54-case benchmark produces strict Zod-valid output with 0 post-au
   assert.equal(summary.prank_detection_pct, 100);
   assert.ok(
     summary.urgency_accuracy_pct >= 85,
-    `Expected >=85% held-out urgency accuracy, got ${summary.urgency_accuracy_pct}%`
+    `Expected >=85% held-out urgency accuracy, got ${summary.urgency_accuracy_pct}%`,
   );
   assert.ok(
     summary.location_f1_pct >= 95,
-    `Expected >=95% held-out location F1, got ${summary.location_f1_pct}%`
+    `Expected >=95% held-out location F1, got ${summary.location_f1_pct}%`,
   );
   assert.ok(summary.language_breakdown.length >= 4);
 });

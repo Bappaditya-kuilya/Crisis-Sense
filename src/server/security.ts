@@ -101,7 +101,7 @@ export function stripXssPayload(raw: string): { text: string; stripped: boolean 
     // Remove script/style/iframe/svg/object/embed blocks including inner content
     text = text.replace(
       /<\s*(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
-      " "
+      " ",
     );
     // Remove inline event handlers and dangerous URI schemes
     text = text.replace(/\bon[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ");
@@ -109,7 +109,10 @@ export function stripXssPayload(raw: string): { text: string; stripped: boolean 
     // Remove balanced HTML tags
     text = text.replace(/<\/?[a-z][^>]*>/gi, " ");
     // Remove unclosed dangerous tags (e.g. `<script src=//evil.com` with no closing `>`)
-    text = text.replace(/<\s*(?:script|style|iframe|object|embed|svg|img|link|meta)\b[\s\S]*$/gi, " ");
+    text = text.replace(
+      /<\s*(?:script|style|iframe|object|embed|svg|img|link|meta)\b[\s\S]*$/gi,
+      " ",
+    );
     if (text === before) break;
   }
 
@@ -182,24 +185,21 @@ export function maskPii(input: string): {
   });
 
   // 8. Indian mobile numbers (+91 / 0 prefix / bare 10-digit starting with 6-9, including 5-5, 4-3-3, or 3-3-4 spacing/dashes)
-  masked = masked.replace(
-    /(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g,
-    (match) => {
-      const digitsOnly = match.replace(/\D/g, "");
-      const core =
-        digitsOnly.length === 12 && digitsOnly.startsWith("91")
-          ? digitsOnly.slice(2)
-          : digitsOnly.length === 11 && digitsOnly.startsWith("0")
-            ? digitsOnly.slice(1)
-            : digitsOnly;
-      if (core.length === 10 && /^[6-9]\d{9}$/.test(core)) {
-        count += 1;
-        types.add("phone");
-        return "[PHONE_REDACTED]";
-      }
-      return match;
+  masked = masked.replace(/(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g, (match) => {
+    const digitsOnly = match.replace(/\D/g, "");
+    const core =
+      digitsOnly.length === 12 && digitsOnly.startsWith("91")
+        ? digitsOnly.slice(2)
+        : digitsOnly.length === 11 && digitsOnly.startsWith("0")
+          ? digitsOnly.slice(1)
+          : digitsOnly;
+    if (core.length === 10 && /^[6-9]\d{9}$/.test(core)) {
+      count += 1;
+      types.add("phone");
+      return "[PHONE_REDACTED]";
     }
-  );
+    return match;
+  });
 
   // 9. External URLs (personal social/tracking links)
   masked = masked.replace(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, () => {
@@ -214,7 +214,7 @@ export function maskPii(input: string): {
     (_m, intro: string, capturedName: string) => {
       if (
         /^(?:trapped|stuck|injured|bleeding|calling|near|at|from|help|urgent|flooded)$/i.test(
-          capturedName.trim()
+          capturedName.trim(),
         )
       ) {
         return _m;
@@ -222,7 +222,7 @@ export function maskPii(input: string): {
       count += 1;
       types.add("person_name");
       return `${intro} [NAME_REDACTED]`;
-    }
+    },
   );
   masked = masked.replace(
     /(मेरा\s+नाम|আমার\s+নাম)\s+([^\s,.;!?।]+(?:\s+[^\s,.;!?।]+)?)/g,
@@ -230,7 +230,7 @@ export function maskPii(input: string): {
       count += 1;
       types.add("person_name");
       return `${intro} [NAME_REDACTED]`;
-    }
+    },
   );
 
   return {
@@ -265,7 +265,7 @@ export function runSecurityGuard(rawMessage: string): SecurityGuardResult {
   const injectionAfterStrip = detectPromptInjection(masked);
 
   const triggers = Array.from(
-    new Set([...injectionBeforeStrip.triggers, ...injectionAfterStrip.triggers])
+    new Set([...injectionBeforeStrip.triggers, ...injectionAfterStrip.triggers]),
   );
 
   return {
@@ -281,7 +281,7 @@ export function runSecurityGuard(rawMessage: string): SecurityGuardResult {
 export function wrapUntrustedMessage(maskedText: string): string {
   const safe = normalizeInvisibleChars(maskedText).replace(
     /<\/?(?:untrusted_citizen_message|system|assistant|developer)>/gi,
-    ""
+    "",
   );
   return `<untrusted_citizen_message>\n${safe}\n</untrusted_citizen_message>`;
 }

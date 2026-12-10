@@ -16,7 +16,16 @@
         },
         "actionType": {
           "type": "string",
-          "enum": ["confirm", "edit", "reject", "approve_plan", "revoke_plan", "publish_advisory", "update_resource", "update_unit"]
+          "enum": [
+            "confirm",
+            "edit",
+            "reject",
+            "approve_plan",
+            "revoke_plan",
+            "publish_advisory",
+            "update_resource",
+            "update_unit"
+          ]
         },
         "targetId": {
           "type": "string",
@@ -76,7 +85,17 @@
           "format": "date-time"
         }
       },
-      "required": ["targetBlock", "severity", "titleEn", "bodyEn", "active", "operatorUid", "publishedBy", "createdAt", "updatedAt"]
+      "required": [
+        "targetBlock",
+        "severity",
+        "titleEn",
+        "bodyEn",
+        "active",
+        "operatorUid",
+        "publishedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "ReliefResourceDoc": {
       "title": "ReliefResourceDoc",
@@ -111,7 +130,15 @@
           "format": "date-time"
         }
       },
-      "required": ["name", "resourceType", "totalCapacity", "occupiedCount", "status", "operatorUid", "updatedAt"]
+      "required": [
+        "name",
+        "resourceType",
+        "totalCapacity",
+        "occupiedCount",
+        "status",
+        "operatorUid",
+        "updatedAt"
+      ]
     },
     "RescueUnitDoc": {
       "title": "RescueUnitDoc",

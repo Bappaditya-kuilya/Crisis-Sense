@@ -1,9 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Urgency } from "../types/incident";
-import {
-  getMarkerEntranceConfig,
-  getMarkerSelectionConfig,
-} from "../utils/markerArrival";
+import { getMarkerEntranceConfig, getMarkerSelectionConfig } from "../utils/markerArrival";
 
 interface IncidentMapMarkerPinProps {
   clusterId: string;
@@ -108,7 +105,9 @@ export function IncidentMapMarkerPin({
             {/* Soft breathing radiant ambient aura */}
             <motion.span
               data-testid="marker-selection-glow"
-              initial={prefersReducedMotion ? { opacity: 0.9, scale: 1 } : { opacity: 0, scale: 0.45 }}
+              initial={
+                prefersReducedMotion ? { opacity: 0.9, scale: 1 } : { opacity: 0, scale: 0.45 }
+              }
               animate={
                 prefersReducedMotion
                   ? { opacity: 0.9, scale: 1 }
@@ -144,7 +143,9 @@ export function IncidentMapMarkerPin({
             {/* Crisp luminous lock-on ring */}
             <motion.span
               data-testid="marker-selection-ring"
-              initial={prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.45 }}
+              initial={
+                prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.45 }
+              }
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.55 }}
               transition={
@@ -189,7 +190,11 @@ export function IncidentMapMarkerPin({
             key="new-arrival-tag"
             data-testid="new-marker-badge"
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.65 }}
-            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: isSelected ? -5 : 0, scale: 1 }}
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, y: isSelected ? -5 : 0, scale: 1 }
+            }
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -5, scale: 0.8 }}
             transition={{
               type: "spring",
@@ -260,7 +265,10 @@ export function IncidentMapMarkerPin({
               : "0 4px 12px rgba(0,0,0,0.45)",
           }}
         >
-          <span className="rotate-45 text-white flex items-center justify-center" aria-hidden="true">
+          <span
+            className="rotate-45 text-white flex items-center justify-center"
+            aria-hidden="true"
+          >
             {theme.symbol === "!" ? (
               <svg
                 width="12"
@@ -315,4 +323,3 @@ export function IncidentMapMarkerPin({
     </div>
   );
 }
-

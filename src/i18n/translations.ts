@@ -178,10 +178,12 @@ export const TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     agentTraceTitle: "5-Agent Pipeline Trace",
     runBenchmark: "Run 25-Case Benchmark",
     runningBenchmark: "Running Benchmark...",
-    disclaimer: "This is a decision-support prototype, not a real emergency service. All AI rankings and resource plans require human operator verification and never auto-dispatch.",
+    disclaimer:
+      "This is a decision-support prototype, not a real emergency service. All AI rankings and resource plans require human operator verification and never auto-dispatch.",
     builtForTomorrow: "Built for a safer tomorrow",
     intakeRateTitle: "Incoming Distress Report Rate (24h)",
-    intakeRateSubtitle: "Hourly citizen alerts triaged across SMS, WhatsApp, voice, and social feeds.",
+    intakeRateSubtitle:
+      "Hourly citizen alerts triaged across SMS, WhatsApp, voice, and social feeds.",
     allReportsSeries: "All Reports",
     criticalHighSeries: "Critical & High",
     last24hTotal: "24h Total",
@@ -208,7 +210,8 @@ export const TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     voiceListening: "Live Voice Capture",
     voiceStandby: "Microphone Standby",
     urgencyVolumeTitle: "24h Distress Intake Volume by Urgency",
-    urgencyVolumeSubtitle: "Hourly severity composition across Critical (P0), High (P1), Medium (P2), and Low (P3).",
+    urgencyVolumeSubtitle:
+      "Hourly severity composition across Critical (P0), High (P1), Medium (P2), and Low (P3).",
     chartModeArea: "Stacked Area",
     chartModeBar: "Hourly Bars",
   },
@@ -283,7 +286,8 @@ export const TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     agentTraceTitle: "5-एजेंट पाइपलाइन ट्रेस",
     runBenchmark: "25-केस बेंचमार्क चलाएँ",
     runningBenchmark: "बेंचमार्क चल रहा है...",
-    disclaimer: "यह केवल निर्णय-सहायता प्रोटोटाइप है, वास्तविक आपातकालीन सेवा नहीं। सभी एआई सुझावों के लिए मानव सत्यापन आवश्यक है और कोई ऑटो-डिस्पैच नहीं होता।",
+    disclaimer:
+      "यह केवल निर्णय-सहायता प्रोटोटाइप है, वास्तविक आपातकालीन सेवा नहीं। सभी एआई सुझावों के लिए मानव सत्यापन आवश्यक है और कोई ऑटो-डिस्पैच नहीं होता।",
     builtForTomorrow: "सुरक्षित कल के लिए निर्मित",
     intakeRateTitle: "आने वाली संकट रिपोर्ट दर (24 घंटे)",
     intakeRateSubtitle: "पिछले 24 घंटों में प्रति घंटे प्राप्त नागरिक संकट संदेशों की दर।",
@@ -388,7 +392,8 @@ export const TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     agentTraceTitle: "৫-এজেন্ট পাইপলাইন ট্রেস",
     runBenchmark: "২৫-কেস বেঞ্চমার্ক চালান",
     runningBenchmark: "বেঞ্চমার্ক চলছে...",
-    disclaimer: "এটি শুধুমাত্র সিদ্ধান্ত-সহায়ক প্রোটোটাইপ, প্রকৃত জরুরি পরিষেবা নয়। সমস্ত এআই র‍্যাঙ্কিং এবং প্রস্তাবের জন্য মানব যাচাই আবশ্যক এবং কোনো অটো-ডিসপ্যাচ হয় না।",
+    disclaimer:
+      "এটি শুধুমাত্র সিদ্ধান্ত-সহায়ক প্রোটোটাইপ, প্রকৃত জরুরি পরিষেবা নয়। সমস্ত এআই র‍্যাঙ্কিং এবং প্রস্তাবের জন্য মানব যাচাই আবশ্যক এবং কোনো অটো-ডিসপ্যাচ হয় না।",
     builtForTomorrow: "নিরাপদ আগামীকালের জন্য নির্মিত",
     intakeRateTitle: "জরুরি রিপোর্ট আসার হার (২৪ ঘণ্টা)",
     intakeRateSubtitle: "গত ২৪ ঘণ্টায় প্রতি ঘণ্টায় প্রাপ্ত নাগরিক জরুরি বার্তার হার।",
@@ -418,7 +423,8 @@ export const TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     voiceListening: "লাইভ ভয়েস রেকর্ডিং",
     voiceStandby: "মাইক্রোফোন প্রস্তুত",
     urgencyVolumeTitle: "২৪ ঘণ্টার জরুরি রিপোর্টের মাত্রা অনুযায়ী বিশ্লেষণ",
-    urgencyVolumeSubtitle: "অতি জরুরি (P0), উচ্চ (P1), মাঝারি (P2) এবং কম (P3) স্তরের ঘণ্টাভিত্তিক চিত্র।",
+    urgencyVolumeSubtitle:
+      "অতি জরুরি (P0), উচ্চ (P1), মাঝারি (P2) এবং কম (P3) স্তরের ঘণ্টাভিত্তিক চিত্র।",
     chartModeArea: "স্ট্যাকড এরিয়া",
     chartModeBar: "ঘণ্টাভিত্তিক বার",
   },

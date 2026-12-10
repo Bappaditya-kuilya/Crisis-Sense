@@ -9,19 +9,15 @@ import type { NavSection } from "./Sidebar";
 import type { QueueFilterKey } from "./IncidentQueue";
 import type { TriageSourceChannel } from "./ActiveWorkspace";
 
-const IntakeModal = lazy(() =>
-  import("./IntakeModal").then((m) => ({ default: m.IntakeModal }))
-);
-const SitRepModal = lazy(() =>
-  import("./SitRepModal").then((m) => ({ default: m.SitRepModal }))
-);
+const IntakeModal = lazy(() => import("./IntakeModal").then((m) => ({ default: m.IntakeModal })));
+const SitRepModal = lazy(() => import("./SitRepModal").then((m) => ({ default: m.SitRepModal })));
 const IncidentDetailDrawer = lazy(() =>
-  import("./IncidentDetailDrawer").then((m) => ({ default: m.IncidentDetailDrawer }))
+  import("./IncidentDetailDrawer").then((m) => ({ default: m.IncidentDetailDrawer })),
 );
 const NotificationCenterDrawer = lazy(() =>
   import("./NotificationCenterDrawer").then((m) => ({
     default: m.NotificationCenterDrawer,
-  }))
+  })),
 );
 
 export interface AppOverlaysProps {

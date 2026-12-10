@@ -91,7 +91,9 @@ function detectKnownCoastalLocation(text: string): string | null {
   const lower = text.toLowerCase();
 
   // Explicit LOC: tag (e.g., LOC:Haldia or LOC="Contai Bazar")
-  const explicitLoc = text.match(/\bLOC(?:ATION)?\s*[:=]\s*(?:"([^"]{2,60})"|([A-Za-z][A-Za-z\s-]{1,40}))/i);
+  const explicitLoc = text.match(
+    /\bLOC(?:ATION)?\s*[:=]\s*(?:"([^"]{2,60})"|([A-Za-z][A-Za-z\s-]{1,40}))/i,
+  );
   if (explicitLoc) {
     const candidate = (explicitLoc[1] || explicitLoc[2] || "").trim();
     if (candidate.length >= 2) {
@@ -106,13 +108,27 @@ function detectKnownCoastalLocation(text: string): string | null {
     if (shortName && lower.includes(shortName.toLowerCase())) {
       return lm.name;
     }
-    if (blockName && new RegExp(`\\b${blockName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)) {
+    if (
+      blockName &&
+      new RegExp(`\\b${blockName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)
+    ) {
       return lm.name;
     }
   }
 
   // Common extra coastal towns in Purba Medinipur / Howrah
-  const extraTowns = ["Uluberia", "Tamluk", "Kanthi", "Nandigram", "Egra", "Mandarmani", "Haldia", "Digha", "Contai", "Kolaghat"];
+  const extraTowns = [
+    "Uluberia",
+    "Tamluk",
+    "Kanthi",
+    "Nandigram",
+    "Egra",
+    "Mandarmani",
+    "Haldia",
+    "Digha",
+    "Contai",
+    "Kolaghat",
+  ];
   for (const town of extraTowns) {
     if (new RegExp(`\\b${town}\\b`, "i").test(text)) {
       return `${town}, Purba Medinipur`;
@@ -140,10 +156,7 @@ const NEED_MAP: Record<string, string> = {
  * `SOS HALDIA P:6 INJ:Y NEED:BOAT` and natural multilingual distress SMS)
  * into structured metadata and a clean normalized triage message.
  */
-export function parseOfflineSmsPayload(params: {
-  body: string;
-  from?: string;
-}): ParsedOfflineSms {
+export function parseOfflineSmsPayload(params: { body: string; from?: string }): ParsedOfflineSms {
   const rawBody = params.body.trim().slice(0, 1600);
   const seg = calculateSmsSegments(rawBody);
   const maskedSender = maskPhoneNumber(params.from);
@@ -157,7 +170,9 @@ export function parseOfflineSmsPayload(params: {
   // People count: P:6, PEOPLE:6, PAX:6, 6ppl, 6 people, 6 jon
   let parsedPeopleCount: number | null = null;
   const peopleStructured = rawBody.match(/\b(?:P|PAX|PEOPLE|PPL)\s*[:=]\s*(\d{1,4})\b/i);
-  const peopleInline = rawBody.match(/\b(\d{1,3})\s*(?:ppl|people|persons?|jon|log|bachche|children|adults?)\b/i);
+  const peopleInline = rawBody.match(
+    /\b(\d{1,3})\s*(?:ppl|people|persons?|jon|log|bachche|children|adults?)\b/i,
+  );
   const rawCount = peopleStructured?.[1] ?? peopleInline?.[1];
   if (rawCount) {
     const n = Number.parseInt(rawCount, 10);
@@ -172,7 +187,7 @@ export function parseOfflineSmsPayload(params: {
   const injKeyword =
     !injExplicitNo &&
     /\b(?:injured|bleeding|fracture|unconscious|fainted|heart|pregnant|ambulance|medical|chot|ghayal|rakto)\b/i.test(
-      rawBody
+      rawBody,
     );
   const parsedInjury = injExplicitYes || injKeyword;
 
@@ -195,7 +210,11 @@ export function parseOfflineSmsPayload(params: {
 
   const parsedLocation = detectKnownCoastalLocation(rawBody);
   const isStructuredCode = Boolean(
-    peopleStructured || injExplicitYes || injExplicitNo || needTagMatch || /\bLOC(?:ATION)?\s*[:=]/i.test(rawBody)
+    peopleStructured ||
+    injExplicitYes ||
+    injExplicitNo ||
+    needTagMatch ||
+    /\bLOC(?:ATION)?\s*[:=]/i.test(rawBody),
   );
 
   // Strip structured key:value tags to keep the human narrative crisp while preserving exact location text

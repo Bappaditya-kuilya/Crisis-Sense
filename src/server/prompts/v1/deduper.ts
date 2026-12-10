@@ -70,7 +70,7 @@ export function haversineDistanceKm(
   lat1: number,
   lng1: number,
   lat2: number,
-  lng2: number
+  lng2: number,
 ): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -117,7 +117,7 @@ function resolveVerifiedCoordinates(input: {
  */
 export function canAttemptDuplicateMerge(
   incoming: { location: string | null; location_evidence: string | null },
-  existing: { location: string | null; location_evidence: string | null }
+  existing: { location: string | null; location_evidence: string | null },
 ): boolean {
   if (!incoming.location || !incoming.location.trim()) return false;
   if (!incoming.location_evidence || !incoming.location_evidence.trim()) return false;
@@ -190,7 +190,7 @@ function hazardCategory(text: string, resources: string[]): string {
     return "flood";
   if (
     /(ambulance|injured|bleeding|medical|oxygen|doctor|hospital|एम्बुलेंस|घायल|অ্যাম্বুলেন্স|আহত)/i.test(
-      combined
+      combined,
     )
   )
     return "medical";
@@ -209,7 +209,7 @@ export function evaluateDuplicateMerge(
     is_prank_or_spam?: boolean;
   },
   existingClusters: DedupeCandidate[],
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
 ): DedupeDecision {
   if (incoming.is_prank_or_spam) {
     return {
@@ -225,7 +225,8 @@ export function evaluateDuplicateMerge(
       should_merge: false,
       target_cluster_id: null,
       similarity: 0,
-      reason: "Location-gated safety rule: cannot merge reports without verified location evidence.",
+      reason:
+        "Location-gated safety rule: cannot merge reports without verified location evidence.",
     };
   }
 
@@ -256,7 +257,10 @@ export function evaluateDuplicateMerge(
   for (const existing of existingClusters) {
     if (existing.is_prank_or_spam) continue;
     // Never merge new incoming distress into already resolved or rejected clusters
-    if (existing.verification_status === "resolved" || existing.verification_status === "rejected") {
+    if (
+      existing.verification_status === "resolved" ||
+      existing.verification_status === "rejected"
+    ) {
       continue;
     }
     if (!canAttemptDuplicateMerge(incoming, existing)) continue;
@@ -277,7 +281,7 @@ export function evaluateDuplicateMerge(
       incomingCoords.lat,
       incomingCoords.lng,
       existingCoords.lat,
-      existingCoords.lng
+      existingCoords.lng,
     );
     if (distanceKm > MAX_DEDUPE_DISTANCE_KM) {
       continue;
@@ -298,8 +302,9 @@ export function evaluateDuplicateMerge(
     }
 
     const tokenSim = fuzzyLocationJaccard(incomingTokens, existingTokens);
-    const sameCanonical =
-      Boolean(incomingCanonical && existingCanonical && incomingCanonical === existingCanonical);
+    const sameCanonical = Boolean(
+      incomingCanonical && existingCanonical && incomingCanonical === existingCanonical,
+    );
     const crossScriptCanonical =
       sameCanonical && hasIndicScript(incoming.location) !== hasIndicScript(existing.location!);
 
@@ -320,11 +325,13 @@ export function evaluateDuplicateMerge(
     const resourceBoost = resourceOverlap * 0.08;
     const combinedSim = Math.min(
       1,
-      (locScore * 0.78 + hazardBoost + resourceBoost) * spatialFactor * recencyFactor
+      (locScore * 0.78 + hazardBoost + resourceBoost) * spatialFactor * recencyFactor,
     );
 
     const qualifies =
-      (sameCanonical && (tokenSim >= 0.25 || crossScriptCanonical) && incomingHazard === existingHazard) ||
+      (sameCanonical &&
+        (tokenSim >= 0.25 || crossScriptCanonical) &&
+        incomingHazard === existingHazard) ||
       combinedSim >= 0.75;
 
     if (qualifies && combinedSim > bestMatch.similarity) {

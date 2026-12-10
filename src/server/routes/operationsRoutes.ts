@@ -48,9 +48,7 @@ export function createOperationsRouter({
   router.post("/api/advisories", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const parsed = CreateAdvisorySchema.safeParse(req.body);
     if (!parsed.success) {
-      res
-        .status(400)
-        .json({ error: "Invalid advisory payload.", details: parsed.error.flatten() });
+      res.status(400).json({ error: "Invalid advisory payload.", details: parsed.error.flatten() });
       return;
     }
     const cleanTitle = runSecurityGuard(parsed.data.title_en).sanitized_text;

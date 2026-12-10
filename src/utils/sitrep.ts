@@ -82,8 +82,7 @@ export function buildCommandSitRep(params: {
       location_verified: c.location_verified,
       people_count: c.people_count,
       injuries: c.injuries,
-      suggested_resource:
-        c.suggested_resources[0]?.team_or_resource ?? "Human Operator Assessment",
+      suggested_resource: c.suggested_resources[0]?.team_or_resource ?? "Human Operator Assessment",
       verification_status: c.verification_status,
     }));
 
@@ -136,7 +135,7 @@ export function buildCommandSitRep(params: {
       const peopleTag = h.people_count ? ` | People: ${h.people_count}` : "";
       const injuryTag = h.injuries ? ` | Injuries: ${h.injuries}` : "";
       lines.push(
-        `- **[${h.urgency.toUpperCase()}] ${h.location}** (${h.location_verified ? "Verified Location" : "Unverified"} · Status: ${h.verification_status})${peopleTag}${injuryTag}`
+        `- **[${h.urgency.toUpperCase()}] ${h.location}** (${h.location_verified ? "Verified Location" : "Unverified"} · Status: ${h.verification_status})${peopleTag}${injuryTag}`,
       );
       lines.push(`  - *Summary:* ${h.headline}`);
       lines.push(`  - *Suggested Resource (Not Dispatched):* ${h.suggested_resource}`);
@@ -148,7 +147,9 @@ export function buildCommandSitRep(params: {
     lines.push(`- No resource suggestions pending.`);
   } else {
     for (const r of resourceRollup) {
-      lines.push(`- **${r.resource}:** Suggested for ${r.incidents_needing} active incident(s) *(Suggestion Only — No Auto-Dispatch)*`);
+      lines.push(
+        `- **${r.resource}:** Suggested for ${r.incidents_needing} active incident(s) *(Suggestion Only — No Auto-Dispatch)*`,
+      );
     }
   }
 
@@ -157,7 +158,9 @@ export function buildCommandSitRep(params: {
     lines.push(`- All active reports currently have verified geographic coordinates.`);
   } else {
     for (const u of unlocatedCallbacks) {
-      lines.push(`- **[${u.urgency}]** ${u.headline} — *Withheld from map & merge until location verified.*`);
+      lines.push(
+        `- **[${u.urgency}]** ${u.headline} — *Withheld from map & merge until location verified.*`,
+      );
     }
   }
 
@@ -174,7 +177,7 @@ export function buildCommandSitRep(params: {
       : []),
     ``,
     `---`,
-    `*CrisisSense Decision-Support Prototype — Not an official emergency dispatch service.*`
+    `*CrisisSense Decision-Support Prototype — Not an official emergency dispatch service.*`,
   );
 
   return {

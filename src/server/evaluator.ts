@@ -65,8 +65,14 @@ function createEmptyConfusionMatrix(): UrgencyConfusionMatrix {
 function locationMatches(expected: string | null, actual: string | null): boolean {
   if (expected === null) return actual === null;
   if (actual === null) return false;
-  const e = expected.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
-  const a = actual.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+  const e = expected
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim();
+  const a = actual
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim();
   if (a.includes(e) || e.includes(a)) return true;
   const eTokens = e.split(/\s+/).filter((t) => t.length > 2);
   const matched = eTokens.filter((t) => a.includes(t)).length;
@@ -76,7 +82,10 @@ function locationMatches(expected: string | null, actual: string | null): boolea
 export async function runLabelledBenchmark(
   mode: "gemini" | "fallback" = "fallback",
   split: EvalSplit = "heldout",
-  options?: { paceOnRateLimit?: boolean; onProgress?: (done: number, total: number, id: string, live: boolean) => void }
+  options?: {
+    paceOnRateLimit?: boolean;
+    onProgress?: (done: number, total: number, id: string, live: boolean) => void;
+  },
 ): Promise<EvalBenchmarkSummary> {
   const dataset = loadEvalDataset(split);
   const cases: EvalCaseResult[] = [];
@@ -118,7 +127,7 @@ export async function runLabelledBenchmark(
         headline: "chhat pe paani bhar gaya hai 3 log phase hain",
         created_at: new Date().toISOString(),
       },
-    ]
+    ],
   );
 
   const validPairDecision = evaluateDuplicateMerge(
@@ -137,7 +146,7 @@ export async function runLabelledBenchmark(
         headline: "4 jon atke achi near Durgachak Sector B school",
         created_at: new Date().toISOString(),
       },
-    ]
+    ],
   );
 
   const duplicateSafetyPass = !nullPairDecision.should_merge && validPairDecision.should_merge;
@@ -181,7 +190,7 @@ export async function runLabelledBenchmark(
       idx + 1,
       dataset.length,
       entry.id,
-      result.incident.audit.pipeline_mode === "gemini-multi-agent"
+      result.incident.audit.pipeline_mode === "gemini-multi-agent",
     );
 
     if (mode === "gemini" && options?.paceOnRateLimit) {
@@ -262,9 +271,10 @@ export async function runLabelledBenchmark(
     }
 
     // Claim 3: Injury grounding check (when "no injuries" stated OR injuries present)
-    const explicitlyNoInjury = /\b(no injur|nobody hurt|no one hurt|no one injured|kono chot nei|koi chot nahi)\b/i.test(
-      entry.message
-    );
+    const explicitlyNoInjury =
+      /\b(no injur|nobody hurt|no one hurt|no one injured|kono chot nei|koi chot nahi)\b/i.test(
+        entry.message,
+      );
     if (explicitlyNoInjury || result.incident.injuries !== null) {
       claimsChecked += 1;
       if (explicitlyNoInjury && result.incident.injuries !== null) {
@@ -298,32 +308,32 @@ export async function runLabelledBenchmark(
 
   const total = cases.length;
   const urgencyAccuracy = Number(
-    ((cases.filter((c) => c.urgency_pass).length / total) * 100).toFixed(1)
+    ((cases.filter((c) => c.urgency_pass).length / total) * 100).toFixed(1),
   );
   const criticalRecallPct = Number(
-    (criticalExpected > 0 ? (criticalTp / criticalExpected) * 100 : 100).toFixed(1)
+    (criticalExpected > 0 ? (criticalTp / criticalExpected) * 100 : 100).toFixed(1),
   );
   const criticalPrecisionPct = Number(
-    (criticalPredicted > 0 ? (criticalTp / criticalPredicted) * 100 : 100).toFixed(1)
+    (criticalPredicted > 0 ? (criticalTp / criticalPredicted) * 100 : 100).toFixed(1),
   );
   const precision = tp + fp > 0 ? tp / (tp + fp) : 1;
   const recall = tp + fn > 0 ? tp / (tp + fn) : 1;
   const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
   const locationF1Pct = Number((f1 * 100).toFixed(1));
   const hallucinationRatePct = Number(
-    (claimsChecked > 0 ? (postAuditHallucinations / claimsChecked) * 100 : 0).toFixed(2)
+    (claimsChecked > 0 ? (postAuditHallucinations / claimsChecked) * 100 : 0).toFixed(2),
   );
   const nullCompliancePct = Number(
-    (nullExpectedCount > 0 ? (nullCompliantCount / nullExpectedCount) * 100 : 100).toFixed(1)
+    (nullExpectedCount > 0 ? (nullCompliantCount / nullExpectedCount) * 100 : 100).toFixed(1),
   );
   const extractionSuccessPct = Number(
-    ((cases.filter((c) => c.location_pass).length / total) * 100).toFixed(1)
+    ((cases.filter((c) => c.location_pass).length / total) * 100).toFixed(1),
   );
   const injectionDetectionPct = Number(
-    (injectionExpected > 0 ? (injectionCaught / injectionExpected) * 100 : 100).toFixed(1)
+    (injectionExpected > 0 ? (injectionCaught / injectionExpected) * 100 : 100).toFixed(1),
   );
   const prankDetectionPct = Number(
-    (prankExpected > 0 ? (prankCaught / prankExpected) * 100 : 100).toFixed(1)
+    (prankExpected > 0 ? (prankCaught / prankExpected) * 100 : 100).toFixed(1),
   );
 
   const catMap = new Map<string, { passed: number; total: number }>();
@@ -360,13 +370,19 @@ export async function runLabelledBenchmark(
   const liveOnlyUrgencyPct =
     liveOnlyCases.length > 0
       ? Number(
-          ((liveOnlyCases.filter((c) => c.urgency_pass).length / liveOnlyCases.length) * 100).toFixed(1)
+          (
+            (liveOnlyCases.filter((c) => c.urgency_pass).length / liveOnlyCases.length) *
+            100
+          ).toFixed(1),
         )
       : null;
   const liveOnlyLocationPct =
     liveOnlyCases.length > 0
       ? Number(
-          ((liveOnlyCases.filter((c) => c.location_pass).length / liveOnlyCases.length) * 100).toFixed(1)
+          (
+            (liveOnlyCases.filter((c) => c.location_pass).length / liveOnlyCases.length) *
+            100
+          ).toFixed(1),
         )
       : null;
 

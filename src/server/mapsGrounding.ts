@@ -57,9 +57,7 @@ interface RawGroundingChunk {
   };
 }
 
-export function extractSanitizedGroundingPlaces(
-  rawChunks: unknown
-): MapsGroundingPlace[] {
+export function extractSanitizedGroundingPlaces(rawChunks: unknown): MapsGroundingPlace[] {
   if (!Array.isArray(rawChunks)) return [];
 
   const seen = new Set<string>();
@@ -81,7 +79,9 @@ export function extractSanitizedGroundingPlaces(
     const reviewSnippets: string[] = [];
     if (Array.isArray(snippetsRaw)) {
       for (const s of snippetsRaw.slice(0, 2)) {
-        const txt = (typeof s?.text === "string" ? s.text : typeof s?.content === "string" ? s.content : "").trim();
+        const txt = (
+          typeof s?.text === "string" ? s.text : typeof s?.content === "string" ? s.content : ""
+        ).trim();
         if (txt) {
           reviewSnippets.push(txt.slice(0, 220));
         }
@@ -192,8 +192,7 @@ export async function runGoogleMapsGrounding(params: {
 
     const candidate = response.candidates?.[0];
     const groundingMeta = candidate?.groundingMetadata as
-      | { groundingChunks?: unknown; googleMapsWidgetContextToken?: string }
-      | undefined;
+      { groundingChunks?: unknown; googleMapsWidgetContextToken?: string } | undefined;
 
     const places = extractSanitizedGroundingPlaces(groundingMeta?.groundingChunks);
     const answerText = (response.text || "").trim();

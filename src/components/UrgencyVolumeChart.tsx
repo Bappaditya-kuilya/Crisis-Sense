@@ -118,7 +118,7 @@ export function UrgencyVolumeChart({
         Medium: acc.Medium + (pt.medium ?? 0),
         Low: acc.Low + (pt.low ?? 0),
       }),
-      { Critical: 0, High: 0, Medium: 0, Low: 0 }
+      { Critical: 0, High: 0, Medium: 0, Low: 0 },
     );
   }, [data]);
 
@@ -170,8 +170,7 @@ export function UrgencyVolumeChart({
                   </span>
                 </span>
                 <span className="font-mono font-semibold text-white">
-                  {count}{" "}
-                  <span className="text-slate-400 font-normal text-[10.5px]">({pct}%)</span>
+                  {count} <span className="text-slate-400 font-normal text-[10.5px]">({pct}%)</span>
                 </span>
               </div>
             );
@@ -267,7 +266,9 @@ export function UrgencyVolumeChart({
                 {labelForUrgency(cfg.urgency)}
               </span>
               <strong className={`font-mono font-bold ${cfg.textClass}`}>{count}</strong>
-              <span className="font-mono text-[10.5px] text-slate-600 dark:text-slate-400">({pct}%)</span>
+              <span className="font-mono text-[10.5px] text-slate-600 dark:text-slate-400">
+                ({pct}%)
+              </span>
             </button>
           );
         })}
@@ -277,13 +278,17 @@ export function UrgencyVolumeChart({
       <div className="h-[188px] w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           {chartMode === "area" ? (
-            <AreaChart
-              data={data.points}
-              margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
-            >
+            <AreaChart data={data.points} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
               <defs>
                 {URGENCY_SERIES.map((cfg) => (
-                  <linearGradient key={cfg.gradientId} id={cfg.gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient
+                    key={cfg.gradientId}
+                    id={cfg.gradientId}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
                     <stop offset="5%" stopColor={cfg.color} stopOpacity={0.55} />
                     <stop offset="95%" stopColor={cfg.color} stopOpacity={0.08} />
                   </linearGradient>
@@ -322,7 +327,7 @@ export function UrgencyVolumeChart({
                     fillOpacity={1}
                     isAnimationActive={false}
                   />
-                ) : null
+                ) : null,
               )}
             </AreaChart>
           ) : (
@@ -361,7 +366,7 @@ export function UrgencyVolumeChart({
                     radius={cfg.urgency === "Critical" ? [3, 3, 0, 0] : [0, 0, 0, 0]}
                     isAnimationActive={false}
                   />
-                ) : null
+                ) : null,
               )}
             </BarChart>
           )}

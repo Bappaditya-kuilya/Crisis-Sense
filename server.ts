@@ -125,24 +125,19 @@ export function createApp(options: { isProd?: boolean; trustProxyHops?: number |
       mutationRateLimiter,
       resetRateLimiter,
       operatorWriteGuard,
-    })
+    }),
   );
   app.use(createOperationsRouter({ mutationRateLimiter, operatorWriteGuard }));
   app.use(
     createChatAndMapsRouter({
       mapsGroundingRateLimiter,
       chatRateLimiter,
-    })
+    }),
   );
 
   // Global Express error handler: clean JSON errors on malformed JSON payloads or unexpected errors (no stack leaks)
   app.use(
-    (
-      err: unknown,
-      _req: express.Request,
-      res: express.Response,
-      _next: express.NextFunction
-    ) => {
+    (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
       if (
         err instanceof SyntaxError &&
         "status" in err &&
@@ -161,7 +156,7 @@ export function createApp(options: { isProd?: boolean; trustProxyHops?: number |
         return;
       }
       res.status(500).json({ error: "Internal server error." });
-    }
+    },
   );
 
   return app;
@@ -184,7 +179,8 @@ async function startServer() {
     // Serve static assets without auto-serving index.html so every HTML response gets a fresh CSP nonce
     app.use(express.static(distDir, { index: false }));
     app.get("*", (_req, res) => {
-      const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : generateCspNonce();
+      const nonce =
+        typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : generateCspNonce();
       const rawHtml = cachedIndexHtml ?? fs.readFileSync(indexHtmlPath, "utf8");
       res.setHeader("Cache-Control", "no-store");
       res.type("text/html; charset=utf-8").send(injectNonceIntoHtml(rawHtml, nonce));
@@ -213,7 +209,7 @@ async function startServer() {
         event: "server_started",
         url: `http://0.0.0.0:${PORT}`,
         env: IS_PROD ? "production" : "development",
-      })
+      }),
     );
   });
 
@@ -227,7 +223,7 @@ async function startServer() {
         level: "info",
         event: "shutdown_initiated",
         signal,
-      })
+      }),
     );
     realtimeBus.closeAll();
     const forceTimer = setTimeout(() => {
