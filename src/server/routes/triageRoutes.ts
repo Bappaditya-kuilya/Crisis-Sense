@@ -27,6 +27,7 @@ export interface TriageRouteDeps {
   triageRateLimiter: RequestHandler;
   mutationRateLimiter: RequestHandler;
   resetRateLimiter: RequestHandler;
+  operatorWriteGuard: RequestHandler;
 }
 
 function buildDedupeCandidates() {
@@ -48,6 +49,7 @@ export function createTriageRouter({
   triageRateLimiter,
   mutationRateLimiter,
   resetRateLimiter,
+  operatorWriteGuard,
 }: TriageRouteDeps): express.Router {
   const router = express.Router();
 
@@ -207,7 +209,7 @@ export function createTriageRouter({
   });
 
   // Human Verification Workflow: Confirm / Edit / Reject / Resolve / Reopen
-  router.patch("/api/incidents/:id/verify", mutationRateLimiter, (req, res) => {
+  router.patch("/api/incidents/:id/verify", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id || id.length > 64) {
       res.status(400).json({ error: "Invalid incident ID." });
@@ -250,7 +252,7 @@ export function createTriageRouter({
   });
 
   // Approve or revoke suggested resource plan (audit only; never auto-dispatches)
-  router.patch("/api/incidents/:id/approve-plan", mutationRateLimiter, (req, res) => {
+  router.patch("/api/incidents/:id/approve-plan", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id || id.length > 64) {
       res.status(400).json({ error: "Invalid incident ID." });
@@ -305,7 +307,7 @@ export function createTriageRouter({
   });
 
   // Reset queue back to clean Purba Medinipur seed scenario
-  router.post("/api/incidents/reset", resetRateLimiter, (_req, res) => {
+  router.post("/api/incidents/reset", resetRateLimiter, operatorWriteGuard, (_req, res) => {
     const clusters = resetIncidentsToSeed();
     realtimeBus.publish({
       type: "queue:reset",

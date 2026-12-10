@@ -23,11 +23,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type {
-  IncidentCluster,
-  LiveReliefResource,
-  MapsGroundingResponse,
-  Urgency,
+import {
+  isMapEligibleIncident,
+  type IncidentCluster,
+  type LiveReliefResource,
+  type MapsGroundingResponse,
+  type Urgency,
 } from "../types/incident";
 import type { UiDictionary, UiLanguage } from "../i18n/translations";
 import {
@@ -286,17 +287,9 @@ export function GoogleRealtimeMap({
     [resources]
   );
 
-  // Strictly verified locations ONLY (Non-Negotiable PRD zero-hallucination map gate)
+  // Strictly human-verified locations ONLY (Non-Negotiable PRD zero-hallucination map gate)
   const verifiedClusters = useMemo(
-    () =>
-      clusters.filter(
-        (c) =>
-          c.verification_status !== "rejected" &&
-          c.location !== null &&
-          c.location_verified &&
-          typeof c.lat === "number" &&
-          typeof c.lng === "number"
-      ),
+    () => clusters.filter((c) => isMapEligibleIncident(c)),
     [clusters]
   );
 

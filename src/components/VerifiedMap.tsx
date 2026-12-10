@@ -11,7 +11,12 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import type { IncidentCluster, LiveReliefResource, Urgency } from "../types/incident";
+import {
+  isMapEligibleIncident,
+  type IncidentCluster,
+  type LiveReliefResource,
+  type Urgency,
+} from "../types/incident";
 import type { UiDictionary, UiLanguage } from "../i18n/translations";
 import {
   EMERGENCY_RELIEF_RESOURCES,
@@ -369,17 +374,9 @@ function OsmLeafletVerifiedMap({
     [resources]
   );
 
-  // Strictly verified locations ONLY (Non-Negotiable PRD rule)
+  // Strictly human-verified locations ONLY (Non-Negotiable PRD rule)
   const verifiedClusters = useMemo(
-    () =>
-      clusters.filter(
-        (c) =>
-          c.verification_status !== "rejected" &&
-          c.location !== null &&
-          c.location_verified &&
-          typeof c.lat === "number" &&
-          typeof c.lng === "number"
-      ),
+    () => clusters.filter((c) => isMapEligibleIncident(c)),
     [clusters]
   );
 

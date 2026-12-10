@@ -12,8 +12,8 @@ flowchart LR
   end
 
   subgraph Server["Hardened Express 5 Boundary - Modular Routers (server.ts + src/server/routes/)"]
-    SecHeaders["Per-Request Nonce + strict-dynamic Prod CSP - X-Request-Id - PII-Free JSON Logs<br/>Graceful SIGTERM/SIGINT Shutdown - /api/ready Probe"]
-    RateLimits["Socket-IP LRU Rate Limiters<br/>120/m Triage & SMS - 30/m Chat & Maps - 60/m Ops"]
+    SecHeaders["Per-Request Nonce + strict-dynamic Prod CSP - Optional OPERATOR_API_KEY Write Guard<br/>X-Request-Id - PII-Free JSON Logs - Graceful Shutdown - /api/ready Probe"]
+    RateLimits["Cloud Run Single-Hop Proxy LRU Rate Limiters<br/>120/m Triage & SMS - 30/m Chat & Maps - 60/m Ops"]
     SSEBus["Real-Time SSE Event Bus<br/>/api/events/stream (100-Client Cap)"]
     Routes["4 Domain Routers: healthAndEval - triage - operations - chatAndMaps"]
   end

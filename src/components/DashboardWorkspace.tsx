@@ -20,14 +20,18 @@ import type {
 import type { IntakeRateSummary } from "../utils/intakeRate";
 import type { UiDictionary, UiLanguage } from "../i18n/translations";
 import { KpiStrip } from "./KpiStrip";
-import { IntakeRateChart } from "./IntakeRateChart";
-import { UrgencyVolumeChart } from "./UrgencyVolumeChart";
 import { IncidentQueue, type QueueFilterKey } from "./IncidentQueue";
 import { CoastalWeatherWidget } from "./CoastalWeatherWidget";
 import { TrustPanelWidget } from "./TrustPanelWidget";
 
 const VerifiedMap = lazy(() =>
   import("./VerifiedMap").then((m) => ({ default: m.VerifiedMap }))
+);
+const IntakeRateChart = lazy(() =>
+  import("./IntakeRateChart").then((m) => ({ default: m.IntakeRateChart }))
+);
+const UrgencyVolumeChart = lazy(() =>
+  import("./UrgencyVolumeChart").then((m) => ({ default: m.UrgencyVolumeChart }))
 );
 
 interface DashboardWorkspaceProps {
@@ -135,14 +139,26 @@ export function DashboardWorkspace({
             t={t}
           />
 
-          <IntakeRateChart data={intakeRate} t={t} />
+          <Suspense
+            fallback={
+              <div className="h-[220px] rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse border border-slate-200/80 dark:border-slate-800" />
+            }
+          >
+            <IntakeRateChart data={intakeRate} t={t} />
+          </Suspense>
 
-          <UrgencyVolumeChart
-            data={intakeRate}
-            activeUrgency={activeUrgencyFilter}
-            onSelectUrgency={(u) => onQueueFilterChange(u === "All" ? "All" : u)}
-            t={t}
-          />
+          <Suspense
+            fallback={
+              <div className="h-[220px] rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse border border-slate-200/80 dark:border-slate-800" />
+            }
+          >
+            <UrgencyVolumeChart
+              data={intakeRate}
+              activeUrgency={activeUrgencyFilter}
+              onSelectUrgency={(u) => onQueueFilterChange(u === "All" ? "All" : u)}
+              t={t}
+            />
+          </Suspense>
 
           <IncidentQueue
             clusters={clusters}

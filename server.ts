@@ -7,6 +7,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { closeDb, getDb } from "./src/server/db.ts";
 import { buildCspHeader, generateCspNonce, injectNonceIntoHtml } from "./src/server/csp.ts";
+import { createOperatorWriteGuard } from "./src/server/operatorAuth.ts";
 import { createRateLimiter } from "./src/server/rateLimiter.ts";
 import { realtimeBus } from "./src/server/realtimeBus.ts";
 import { createHealthAndEvalRouter } from "./src/server/routes/healthAndEvalRoutes.ts";
@@ -18,10 +19,21 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
 const IS_TEST = process.env.NODE_ENV === "test" || process.argv.some((a) => a.includes(".test."));
 
-export function createApp(options: { isProd?: boolean } = {}) {
+export function createApp(options: { isProd?: boolean; trustProxyHops?: number | boolean } = {}) {
   const isProd = options.isProd ?? IS_PROD;
   const app = express();
   app.disable("x-powered-by");
+
+  // Trust exactly 1 reverse-proxy hop in production (Cloud Run / GCP HTTPS Load Balancer)
+  // or when TRUST_PROXY=1 so per-client rate-limit buckets separate real users while
+  // still blocking client-prepended X-Forwarded-For spoofing.
+  const trustProxy =
+    options.trustProxyHops !== undefined
+      ? options.trustProxyHops
+      : isProd || process.env.TRUST_PROXY === "1"
+        ? 1
+        : false;
+  app.set("trust proxy", trustProxy);
 
   app.use(express.json({ limit: "3mb" }));
   app.use(express.urlencoded({ extended: false, limit: "256kb" }));
@@ -103,6 +115,8 @@ export function createApp(options: { isProd?: boolean } = {}) {
     maxRequests: 30,
   });
 
+  const operatorWriteGuard = createOperatorWriteGuard();
+
   // Mount domain-scoped route modules
   app.use(createHealthAndEvalRouter({ evalRateLimiter }));
   app.use(
@@ -110,9 +124,10 @@ export function createApp(options: { isProd?: boolean } = {}) {
       triageRateLimiter,
       mutationRateLimiter,
       resetRateLimiter,
+      operatorWriteGuard,
     })
   );
-  app.use(createOperationsRouter({ mutationRateLimiter }));
+  app.use(createOperationsRouter({ mutationRateLimiter, operatorWriteGuard }));
   app.use(
     createChatAndMapsRouter({
       mapsGroundingRateLimiter,

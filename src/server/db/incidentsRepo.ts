@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import crypto from "crypto";
 import {
   URGENCY_RANK,
+  isMapEligibleIncident,
   type AuditInfo,
   type IncidentCluster,
   type OperatorActionRecord,
@@ -156,9 +157,7 @@ export function computeQueueStats(): QueueStats {
   ).map((r) => hydrateCluster(db, r));
   const active = all.filter((c) => c.verification_status !== "rejected");
   const rejected = all.filter((c) => c.verification_status === "rejected").length;
-  const verifiedPins = active.filter(
-    (c) => c.location !== null && c.location_verified && c.lat !== null && c.lng !== null
-  ).length;
+  const verifiedPins = active.filter((c) => isMapEligibleIncident(c)).length;
 
   return {
     total: active.length,
@@ -276,19 +275,17 @@ export function persistTriagedIncident(params: {
   }
 
   const id = `inc-${crypto.randomUUID().slice(0, 8)}`;
-  const coords = params.extracted.location
-    ? resolveKnownCoordinates(params.extracted.location)
-    : null;
-  const locationVerified = Boolean(
-    params.extracted.location &&
-      params.extracted.location_evidence &&
-      coords &&
-      !params.extracted.is_prank_or_spam &&
-      !params.injectionDetected
-  );
-  const verificationStatus: VerificationStatus = params.extracted.needs_human_verification
-    ? "needs_verification"
-    : "confirmed";
+  // Non-Negotiable Human-in-the-Loop Gate:
+  // Newly ingested AI reports NEVER auto-pin onto the map. Coordinates and
+  // location_verified remain null/false until a human operator confirms or edits
+  // the incident against the verified local gazetteer.
+  const locationVerified = false;
+  const verificationStatus: VerificationStatus = "needs_verification";
+  const needsHumanVerification = true;
+  const verificationReasons =
+    params.extracted.verification_reasons.length > 0
+      ? params.extracted.verification_reasons
+      : ["Awaiting human operator confirmation before plotting on live map."];
 
   const thumbnailKind = inferThumbnailKind(
     `${params.headline} ${params.maskedText}`,
@@ -316,8 +313,8 @@ export function persistTriagedIncident(params: {
       params.extracted.language,
       params.extracted.location,
       params.extracted.location_evidence,
-      coords?.lat ?? null,
-      coords?.lng ?? null,
+      null,
+      null,
       locationVerified ? 1 : 0,
       params.extracted.people_count,
       params.extracted.injuries,
@@ -327,8 +324,8 @@ export function persistTriagedIncident(params: {
       params.extracted.confidence,
       params.extracted.reason,
       params.extracted.is_prank_or_spam ? 1 : 0,
-      params.extracted.needs_human_verification ? 1 : 0,
-      JSON.stringify(params.extracted.verification_reasons),
+      needsHumanVerification ? 1 : 0,
+      JSON.stringify(verificationReasons),
       verificationStatus,
       1,
       0,
@@ -387,12 +384,29 @@ export function verifyIncidentCluster(params: {
     nextLocation !== existing.location ? nextLocation : existing.location_evidence;
 
   const coords = nextLocation ? resolveKnownCoordinates(nextLocation) : null;
-  const nextLocationVerified =
-    params.action === "reject"
-      ? false
-      : params.edits?.location_verified !== undefined
+  let nextLocationVerified: boolean;
+  if (params.action === "reject" || params.action === "reopen") {
+    nextLocationVerified = false;
+  } else if (params.action === "resolve") {
+    nextLocationVerified = existing.location_verified;
+  } else {
+    nextLocationVerified =
+      params.edits?.location_verified !== undefined
         ? Boolean(params.edits.location_verified && nextLocation && coords)
         : Boolean(nextLocation && coords);
+  }
+  const nextLat =
+    nextLocationVerified && coords
+      ? coords.lat
+      : params.action === "resolve"
+        ? existing.lat
+        : null;
+  const nextLng =
+    nextLocationVerified && coords
+      ? coords.lng
+      : params.action === "resolve"
+        ? existing.lng
+        : null;
 
   const nextPeople =
     params.edits && params.edits.people_count !== undefined
@@ -480,8 +494,8 @@ export function verifyIncidentCluster(params: {
     `).run(
       nextLocation,
       nextLocationEvidence,
-      coords?.lat ?? null,
-      coords?.lng ?? null,
+      nextLat,
+      nextLng,
       nextLocationVerified ? 1 : 0,
       nextPeople,
       nextInjuries,

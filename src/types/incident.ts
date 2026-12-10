@@ -533,3 +533,27 @@ export function priorityCodeForUrgency(urgency: Urgency): "P0" | "P1" | "P2" | "
       return "P3";
   }
 }
+
+/**
+ * Single source of truth for map eligibility:
+ * Incidents MUST be explicitly verified by a human operator ("confirmed" or "edited")
+ * AND have finite gazetteer-backed coordinates before appearing on any live map.
+ */
+export function isMapEligibleIncident(
+  cluster: Pick<
+    IncidentCluster,
+    "location" | "location_verified" | "verification_status" | "lat" | "lng"
+  >
+): boolean {
+  return (
+    cluster.location !== null &&
+    cluster.location_verified === true &&
+    (cluster.verification_status === "confirmed" ||
+      cluster.verification_status === "edited") &&
+    typeof cluster.lat === "number" &&
+    Number.isFinite(cluster.lat) &&
+    typeof cluster.lng === "number" &&
+    Number.isFinite(cluster.lng)
+  );
+}
+

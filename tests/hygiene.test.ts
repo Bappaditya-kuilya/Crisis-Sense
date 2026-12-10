@@ -83,8 +83,12 @@ test("versioned prompt documentation, CI workflow, Dockerfile, lockfile, SQLite 
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "package-lock.json")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "bun.lock")), false);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/csp.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/operatorAuth.ts")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/visionStage.ts")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/llmStages.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/hooks/useOperatorAuth.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/hooks/useSimulationReplay.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/components/ActiveWorkspace.tsx")), true);
 
   const gitignore = fs.readFileSync(path.resolve(process.cwd(), ".gitignore"), "utf8");
   assert.match(gitignore, /\*\.sqlite/);

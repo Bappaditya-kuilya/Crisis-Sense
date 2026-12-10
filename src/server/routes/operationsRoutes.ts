@@ -24,10 +24,12 @@ const MAX_TILE_CACHE = 300;
 
 export interface OperationsRouteDeps {
   mutationRateLimiter: RequestHandler;
+  operatorWriteGuard: RequestHandler;
 }
 
 export function createOperationsRouter({
   mutationRateLimiter,
+  operatorWriteGuard,
 }: OperationsRouteDeps): express.Router {
   const router = express.Router();
 
@@ -43,7 +45,7 @@ export function createOperationsRouter({
     res.json({ advisories: listPublicAdvisories(activeOnly) });
   });
 
-  router.post("/api/advisories", mutationRateLimiter, (req, res) => {
+  router.post("/api/advisories", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const parsed = CreateAdvisorySchema.safeParse(req.body);
     if (!parsed.success) {
       res
@@ -79,7 +81,7 @@ export function createOperationsRouter({
     res.status(201).json({ advisory: created, advisories: listPublicAdvisories(false) });
   });
 
-  router.patch("/api/advisories/:id", mutationRateLimiter, (req, res) => {
+  router.patch("/api/advisories/:id", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const id = String(req.params.id || "").trim();
     const parsed = ToggleAdvisorySchema.safeParse(req.body);
     if (!id || id.length > 64 || !parsed.success) {
@@ -107,7 +109,7 @@ export function createOperationsRouter({
     res.json({ resources: listLiveReliefResources() });
   });
 
-  router.patch("/api/resources/:id", mutationRateLimiter, (req, res) => {
+  router.patch("/api/resources/:id", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const id = String(req.params.id || "").trim();
     const parsed = UpdateResourceSchema.safeParse(req.body);
     if (!id || id.length > 64 || !parsed.success) {
@@ -137,7 +139,7 @@ export function createOperationsRouter({
     res.json({ units: listRescueUnits() });
   });
 
-  router.patch("/api/units/:id", mutationRateLimiter, (req, res) => {
+  router.patch("/api/units/:id", mutationRateLimiter, operatorWriteGuard, (req, res) => {
     const id = String(req.params.id || "").trim();
     const parsed = UpdateRescueUnitSchema.safeParse(req.body);
     if (!id || id.length > 64 || !parsed.success) {
