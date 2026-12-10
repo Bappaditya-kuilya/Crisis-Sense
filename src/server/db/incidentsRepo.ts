@@ -22,6 +22,22 @@ import {
 import { getDb } from "./connection.ts";
 import { seedInitialIncidentsIfEmpty, seedIntakeEventsIfEmpty } from "./seedIncidents.ts";
 
+/** Thrown inside a transaction when the target cluster was deleted concurrently (e.g. demo reset). */
+class ClusterVanishedError extends Error {}
+
+function runClusterTransaction(
+  db: Database.Database,
+  work: () => void
+): boolean {
+  try {
+    db.transaction(work)();
+    return true;
+  } catch (err) {
+    if (err instanceof ClusterVanishedError) return false;
+    throw err;
+  }
+}
+
 function inferThumbnailKind(
   text: string,
   resources: string[]
@@ -484,8 +500,8 @@ export function verifyIncidentCluster(params: {
     reopen: "Operator reopened incident for renewed verification.",
   };
 
-  const tx = db.transaction(() => {
-    db.prepare(`
+  const applied = runClusterTransaction(db, () => {
+    const updated = db.prepare(`
       UPDATE incident_clusters
       SET location = ?, location_evidence = ?, lat = ?, lng = ?, location_verified = ?,
           people_count = ?, injuries = ?, urgency = ?, priority_score = ?,
@@ -506,6 +522,7 @@ export function verifyIncidentCluster(params: {
       now,
       existing.id
     );
+    if (updated.changes === 0) throw new ClusterVanishedError();
 
     db.prepare(`
       INSERT INTO operator_actions (id, cluster_id, action_type, note, diff_json, created_at)
@@ -519,8 +536,7 @@ export function verifyIncidentCluster(params: {
       now
     );
   });
-
-  tx();
+  if (!applied) return null;
   return getClusterById(existing.id);
 }
 
@@ -540,12 +556,13 @@ export function approveResourcePlan(params: {
     operator_approved: params.approved,
   }));
 
-  const tx = db.transaction(() => {
-    db.prepare(`
+  const applied = runClusterTransaction(db, () => {
+    const updated = db.prepare(`
       UPDATE incident_clusters
       SET plan_approved = ?, suggested_resources_json = ?, updated_at = ?
       WHERE id = ?
     `).run(params.approved ? 1 : 0, JSON.stringify(updatedSuggestions), now, existing.id);
+    if (updated.changes === 0) throw new ClusterVanishedError();
 
     db.prepare(`
       INSERT INTO operator_actions (id, cluster_id, action_type, note, created_at)
@@ -561,8 +578,7 @@ export function approveResourcePlan(params: {
       now
     );
   });
-
-  tx();
+  if (!applied) return null;
   return getClusterById(existing.id);
 }
 

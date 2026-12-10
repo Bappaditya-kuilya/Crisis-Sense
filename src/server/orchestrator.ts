@@ -47,6 +47,22 @@ export function clearTriageCache() {
   triageCache.clear();
 }
 
+/** Deep-copy the mutable slices of a cached result so callers cannot mutate the cache. */
+function cloneIncident(
+  incident: ExtractedIncident & { headline: string }
+): ExtractedIncident & { headline: string } {
+  return {
+    ...incident,
+    audit: {
+      ...incident.audit,
+      agent_trace: [...incident.audit.agent_trace],
+      scrubbed_fields: [...incident.audit.scrubbed_fields],
+    },
+    suggested_resources: incident.suggested_resources.map((r) => ({ ...r })),
+    verification_reasons: [...incident.verification_reasons],
+  };
+}
+
 function runSpatialDedupe(
   incident: {
     location: string | null;
@@ -132,21 +148,14 @@ export async function runFiveAgentPipeline(params: {
   const maskedMessage = security.sanitized_text;
   const activeModel = getGeminiModel();
 
-  // Check 15-minute TTL cache when no field photo is attached
-  const cacheKey = `${params.forceFallback ? "fb" : `ai:${activeModel}`}:${maskedMessage}`;
+  // Check 15-minute TTL cache when no field photo is attached. The prompt release
+  // is part of the key so a prompt deploy never serves stale triage decisions.
+  const cacheKey = `${params.forceFallback ? "fb" : `ai:${activeModel}`}:${ACTIVE_PROMPT_RELEASE}:${maskedMessage}`;
   if (!params.imageDataUrl) {
     const cached = triageCache.get(cacheKey);
     if (cached) {
-      const cloned: ExtractedIncident & { headline: string } = {
-        ...cached,
-        audit: {
-          ...cached.audit,
-          cache_hit: true,
-          agent_trace: [...cached.audit.agent_trace],
-        },
-        suggested_resources: cached.suggested_resources.map((r) => ({ ...r })),
-        verification_reasons: [...cached.verification_reasons],
-      };
+      const cloned = cloneIncident(cached);
+      cloned.audit.cache_hit = true;
       return {
         security,
         incident: cloned,

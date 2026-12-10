@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit && eslint .",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "test:a11y": "node scripts/run-axe.mjs",
     "eval": "tsx scripts/run-eval.ts",
     "check": "npm run lint && npm test && npm run build"

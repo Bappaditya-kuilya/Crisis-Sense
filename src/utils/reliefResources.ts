@@ -1,3 +1,5 @@
+import type { LiveReliefResource } from "../types/incident";
+
 export type ReliefResourceType = "hospital" | "shelter" | "supply";
 
 export interface EmergencyReliefResource {
@@ -139,6 +141,24 @@ export const EMERGENCY_RELIEF_RESOURCES: EmergencyReliefResource[] = [
     status: "Standby",
   },
 ];
+
+/** Local demo fallback when live resource feeds are unavailable. */
+export function toFallbackLiveResources(): LiveReliefResource[] {
+  return EMERGENCY_RELIEF_RESOURCES.map((r) => ({
+    id: r.id,
+    name: r.name,
+    type: r.type,
+    district: r.district,
+    lat: r.lat,
+    lng: r.lng,
+    total_capacity: 300,
+    occupied_count: 140,
+    capacityLabel: r.capacityLabel,
+    suppliesSummary: r.suppliesSummary,
+    status: r.status,
+    updated_at: new Date().toISOString(),
+  }));
+}
 
 export function filterReliefResources(
   resources: EmergencyReliefResource[],

@@ -32,9 +32,9 @@ import {
 } from "../types/incident";
 import type { UiDictionary, UiLanguage } from "../i18n/translations";
 import {
-  EMERGENCY_RELIEF_RESOURCES,
   computeNearestReliefRoutes,
   computeOccupancyPct,
+  toFallbackLiveResources,
   type ReliefResourceType,
   type ReliefRouteLeg,
 } from "../utils/reliefResources";
@@ -75,23 +75,6 @@ export interface GoogleRealtimeMapProps {
   t: UiDictionary;
   heightClass?: string;
   compact?: boolean;
-}
-
-function toFallbackLiveResources(): LiveReliefResource[] {
-  return EMERGENCY_RELIEF_RESOURCES.map((r) => ({
-    id: r.id,
-    name: r.name,
-    type: r.type,
-    district: r.district,
-    lat: r.lat,
-    lng: r.lng,
-    total_capacity: 300,
-    occupied_count: 140,
-    capacityLabel: r.capacityLabel,
-    suppliesSummary: r.suppliesSummary,
-    status: r.status,
-    updated_at: new Date().toISOString(),
-  }));
 }
 
 /**
