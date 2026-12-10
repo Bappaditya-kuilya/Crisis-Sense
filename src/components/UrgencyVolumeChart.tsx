@@ -267,7 +267,7 @@ export function UrgencyVolumeChart({
                 {labelForUrgency(cfg.urgency)}
               </span>
               <strong className={`font-mono font-bold ${cfg.textClass}`}>{count}</strong>
-              <span className="font-mono text-[10.5px] text-slate-400">({pct}%)</span>
+              <span className="font-mono text-[10.5px] text-slate-600 dark:text-slate-400">({pct}%)</span>
             </button>
           );
         })}
@@ -375,11 +375,11 @@ export function UrgencyVolumeChart({
           <strong className="font-mono font-bold text-[#B91C1C] dark:text-rose-400">
             {data.peakCriticalHourCount}/hr
           </strong>{" "}
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
             ({data.peakCriticalHourLabel})
           </span>
         </span>
-        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
           Click legend to isolate tier · {data.last24hTotal} reports / 24h
         </span>
       </div>

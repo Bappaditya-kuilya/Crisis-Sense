@@ -4,14 +4,13 @@ import {
   type AgentTraceEntry,
   type ExtractedIncident,
 } from "../types/incident.ts";
-import { getGeminiClient, GEMINI_MODEL, withTimeout } from "./geminiClient.ts";
+import { getGeminiClient, getGeminiModel, withTimeout } from "./geminiClient.ts";
 import { runSecurityGuard, type SecurityGuardResult } from "./security.ts";
 import { runDeterministicFallback } from "./fallbackTriage.ts";
 import { BoundedTtlCache, geminiCircuitBreaker } from "./circuitBreaker.ts";
 import {
   EXTRACTOR_RESPONSE_SCHEMA,
   EXTRACTOR_SYSTEM_INSTRUCTION,
-  PROMPT_VERSION,
   buildExtractorPrompt,
   type ExtractorOutput,
 } from "./prompts/v1/extractor.ts";
@@ -29,6 +28,11 @@ import {
 } from "./prompts/v1/deduper.ts";
 import { buildSuggestedResources } from "./prompts/v1/planner.ts";
 import { runAuditor } from "./prompts/v1/auditor.ts";
+import {
+  ACTIVE_PROMPT_RELEASE,
+  formatAgentRef,
+  getAgentPromptVersion,
+} from "./prompts/registry.ts";
 
 export interface PipelineRunResult {
   security: SecurityGuardResult;
@@ -101,6 +105,22 @@ function fallbackVisionAssessment(imageLabel?: string): VisionHazardResult {
   };
 }
 
+async function generateWithTransientRetry<T>(
+  fn: () => Promise<T>,
+  timeoutMs: number
+): Promise<T> {
+  try {
+    return await withTimeout(fn(), timeoutMs);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err ?? "");
+    if (/503|UNAVAILABLE|temporarily|overloaded/i.test(msg)) {
+      await new Promise((r) => setTimeout(r, 900));
+      return await withTimeout(fn(), timeoutMs);
+    }
+    throw err;
+  }
+}
+
 export async function runFiveAgentPipeline(params: {
   rawMessage: string;
   existingClusters: DedupeCandidate[];
@@ -108,11 +128,14 @@ export async function runFiveAgentPipeline(params: {
   imageDataUrl?: string;
   imageLabel?: string;
 }): Promise<PipelineRunResult> {
+  const secStart = Date.now();
   const security = runSecurityGuard(params.rawMessage);
+  const secDuration = Math.max(1, Date.now() - secStart);
   const maskedMessage = security.sanitized_text;
+  const activeModel = getGeminiModel();
 
   // Check 15-minute TTL cache when no image is attached and not forcing fallback
-  const cacheKey = `${params.forceFallback ? "fb" : "ai"}:${maskedMessage}`;
+  const cacheKey = `${params.forceFallback ? "fb" : `ai:${activeModel}`}:${maskedMessage}`;
   if (!params.imageDataUrl) {
     const cached = triageCache.get(cacheKey);
     if (cached) {
@@ -164,7 +187,8 @@ export async function runFiveAgentPipeline(params: {
       fallbackResult.audit.visual_hazard_summary = vis.visual_hazard_summary;
       fallbackResult.audit.agent_trace.unshift({
         agent: "Vision",
-        version: PROMPT_VERSION,
+        version: getAgentPromptVersion("Vision"),
+        agent_ref: formatAgentRef("Vision"),
         duration_ms: 2,
         summary: vis.visual_hazard_summary,
       });
@@ -183,7 +207,8 @@ export async function runFiveAgentPipeline(params: {
     );
     fallbackResult.audit.agent_trace.push({
       agent: "Deduper",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Deduper"),
+      agent_ref: formatAgentRef("Deduper"),
       duration_ms: Math.max(1, Date.now() - dedupeStart),
       summary: dedupe.reason,
     });
@@ -195,7 +220,17 @@ export async function runFiveAgentPipeline(params: {
     return { security, incident: fallbackResult, dedupe };
   }
 
-  const trace: AgentTraceEntry[] = [];
+  const trace: AgentTraceEntry[] = [
+    {
+      agent: "SecurityGuard",
+      version: getAgentPromptVersion("SecurityGuard"),
+      agent_ref: formatAgentRef("SecurityGuard"),
+      duration_ms: secDuration,
+      summary: security.prompt_injection_detected
+        ? `Injection blocked; ${security.pii_redacted_count} PII entity(s) masked.`
+        : `Sanitized citizen input; ${security.pii_redacted_count} PII entity(s) masked.`,
+    },
+  ];
   let visualSummary: string | null = null;
   let visionSeverityBoost: "none" | "high" | "critical" = "none";
 
@@ -206,26 +241,27 @@ export async function runFiveAgentPipeline(params: {
       if (parsedImg) {
         const tv = Date.now();
         try {
-          const visRes = await withTimeout(
-            client.models.generateContent({
-              model: GEMINI_MODEL,
-              contents: {
-                parts: [
-                  { inlineData: { mimeType: parsedImg.mimeType, data: parsedImg.data } },
-                  {
-                    text:
-                      "Inspect this disaster field photo for emergency triage. Describe ONLY visible physical hazards (water depth, structural collapse, fire/smoke, stranded people, blocked road). NEVER guess or fabricate any city, district, or street name from the image.",
-                  },
-                ],
-              },
-              config: {
-                systemInstruction:
-                  "You are the CrisisSense Vision Hazard Agent. Output strictly grounded visual observations in JSON. Never infer geographic locations from images.",
-                responseMimeType: "application/json",
-                responseSchema: VISION_RESPONSE_SCHEMA,
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              },
-            }),
+          const visRes = await generateWithTransientRetry(
+            () =>
+              client.models.generateContent({
+                model: activeModel,
+                contents: {
+                  parts: [
+                    { inlineData: { mimeType: parsedImg.mimeType, data: parsedImg.data } },
+                    {
+                      text:
+                        "Inspect this disaster field photo for emergency triage. Describe ONLY visible physical hazards (water depth, structural collapse, fire/smoke, stranded people, blocked road). NEVER guess or fabricate any city, district, or street name from the image.",
+                    },
+                  ],
+                },
+                config: {
+                  systemInstruction:
+                    "You are the CrisisSense Vision Hazard Agent. Output strictly grounded visual observations in JSON. Never infer geographic locations from images.",
+                  responseMimeType: "application/json",
+                  responseSchema: VISION_RESPONSE_SCHEMA,
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                },
+              }),
             9000
           );
           const visParsed = JSON.parse((visRes.text ?? "{}").trim()) as VisionHazardResult;
@@ -233,7 +269,8 @@ export async function runFiveAgentPipeline(params: {
           visionSeverityBoost = visParsed.severity_boost || "none";
           trace.push({
             agent: "Vision",
-            version: PROMPT_VERSION,
+            version: getAgentPromptVersion("Vision"),
+            agent_ref: formatAgentRef("Vision"),
             duration_ms: Math.max(1, Date.now() - tv),
             summary: visualSummary
               ? `Gemini Vision verified photo: ${visualSummary}`
@@ -245,7 +282,8 @@ export async function runFiveAgentPipeline(params: {
           visionSeverityBoost = fbVis.severity_boost;
           trace.push({
             agent: "Vision",
-            version: PROMPT_VERSION,
+            version: getAgentPromptVersion("Vision"),
+            agent_ref: formatAgentRef("Vision"),
             duration_ms: Math.max(1, Date.now() - tv),
             summary: fbVis.visual_hazard_summary,
           });
@@ -255,18 +293,19 @@ export async function runFiveAgentPipeline(params: {
 
     // Agent 1: Extractor (Gemini structured JSON)
     const t1 = Date.now();
-    const extRes = await withTimeout(
-      client.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: buildExtractorPrompt(maskedMessage),
-        config: {
-          systemInstruction: EXTRACTOR_SYSTEM_INSTRUCTION,
-          responseMimeType: "application/json",
-          responseSchema: EXTRACTOR_RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      }),
-      8000
+    const extRes = await generateWithTransientRetry(
+      () =>
+        client.models.generateContent({
+          model: activeModel,
+          contents: buildExtractorPrompt(maskedMessage),
+          config: {
+            systemInstruction: EXTRACTOR_SYSTEM_INSTRUCTION,
+            responseMimeType: "application/json",
+            responseSchema: EXTRACTOR_RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        }),
+      10000
     );
 
     geminiCircuitBreaker.recordSuccess();
@@ -306,28 +345,32 @@ export async function runFiveAgentPipeline(params: {
 
     trace.push({
       agent: "Extractor",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Extractor"),
+      agent_ref: formatAgentRef("Extractor"),
       duration_ms: Math.max(1, Date.now() - t1),
-      summary: `Detected ${extracted.language}; location=${extracted.location ?? "null"}, people=${extracted.people_count ?? "null"}, confidence=${Math.round(extracted.confidence * 100)}%.`,
+      summary: `Model ${activeModel} detected ${extracted.language}; location=${extracted.location ?? "null"}, people=${extracted.people_count ?? "null"}, confidence=${Math.round(extracted.confidence * 100)}%.`,
     });
 
     // Agent 2: Prioritizer (Gemini structured JSON with deterministic safety fallback)
     const t2 = Date.now();
     let prioritized: PrioritizerOutput;
     try {
-      const visionNote = visualSummary ? `\n\nVerified visual photo assessment (location NOT inferred from photo): ${visualSummary}` : "";
-      const prioRes = await withTimeout(
-        client.models.generateContent({
-          model: GEMINI_MODEL,
-          contents: buildPrioritizerPrompt(maskedMessage, extracted) + visionNote,
-          config: {
-            systemInstruction: PRIORITIZER_SYSTEM_INSTRUCTION,
-            responseMimeType: "application/json",
-            responseSchema: PRIORITIZER_RESPONSE_SCHEMA,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        }),
-        7000
+      const visionNote = visualSummary
+        ? `\n\nVerified visual photo assessment (location NOT inferred from photo): ${visualSummary}`
+        : "";
+      const prioRes = await generateWithTransientRetry(
+        () =>
+          client.models.generateContent({
+            model: activeModel,
+            contents: buildPrioritizerPrompt(maskedMessage, extracted) + visionNote,
+            config: {
+              systemInstruction: PRIORITIZER_SYSTEM_INSTRUCTION,
+              responseMimeType: "application/json",
+              responseSchema: PRIORITIZER_RESPONSE_SCHEMA,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          }),
+        9000
       );
       const parsed = JSON.parse((prioRes.text ?? "{}").trim()) as PrioritizerOutput;
       prioritized = {
@@ -370,7 +413,8 @@ export async function runFiveAgentPipeline(params: {
 
     trace.push({
       agent: "Prioritizer",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Prioritizer"),
+      agent_ref: formatAgentRef("Prioritizer"),
       duration_ms: Math.max(1, Date.now() - t2),
       summary: `Assigned ${prioritized.urgency} (score ${prioritized.priority_score}/100).`,
     });
@@ -399,7 +443,8 @@ export async function runFiveAgentPipeline(params: {
     );
     trace.push({
       agent: "Deduper",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Deduper"),
+      agent_ref: formatAgentRef("Deduper"),
       duration_ms: Math.max(1, Date.now() - t3),
       summary: dedupe.reason,
     });
@@ -413,14 +458,16 @@ export async function runFiveAgentPipeline(params: {
     );
     trace.push({
       agent: "Planner",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Planner"),
+      agent_ref: formatAgentRef("Planner"),
       duration_ms: Math.max(1, Date.now() - t4),
       summary: `Ranked ${suggested_resources.length} resource suggestion(s) (human approval required).`,
     });
 
     trace.push({
       agent: "Auditor",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Auditor"),
+      agent_ref: formatAgentRef("Auditor"),
       duration_ms: Math.max(1, Date.now() - t5),
       summary: audited.hallucination_detected
         ? `Hallucination caught & scrubbed (${audited.scrubbed_fields.join(", ")}). Routed to verification.`
@@ -450,7 +497,7 @@ export async function runFiveAgentPipeline(params: {
         prompt_injection_detected: security.prompt_injection_detected,
         pii_entities_masked: security.pii_redacted_count,
         pipeline_mode: "gemini-multi-agent",
-        prompt_version: PROMPT_VERSION,
+        prompt_version: ACTIVE_PROMPT_RELEASE,
         cache_hit: false,
         visual_hazard_summary: visualSummary,
         agent_trace: trace,
@@ -488,7 +535,8 @@ export async function runFiveAgentPipeline(params: {
       fallbackResult.audit.visual_hazard_summary = vis.visual_hazard_summary;
       fallbackResult.audit.agent_trace.unshift({
         agent: "Vision",
-        version: PROMPT_VERSION,
+        version: getAgentPromptVersion("Vision"),
+        agent_ref: formatAgentRef("Vision"),
         duration_ms: 2,
         summary: vis.visual_hazard_summary,
       });
@@ -506,7 +554,8 @@ export async function runFiveAgentPipeline(params: {
     );
     fallbackResult.audit.agent_trace.push({
       agent: "Deduper",
-      version: PROMPT_VERSION,
+      version: getAgentPromptVersion("Deduper"),
+      agent_ref: formatAgentRef("Deduper"),
       duration_ms: 1,
       summary: dedupe.reason,
     });

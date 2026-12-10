@@ -8,6 +8,7 @@ export const VerificationStatusSchema = z.enum([
   "confirmed",
   "edited",
   "rejected",
+  "resolved",
 ]);
 export type VerificationStatus = z.infer<typeof VerificationStatusSchema>;
 
@@ -31,6 +32,7 @@ export type ResourceSuggestion = z.infer<typeof ResourceSuggestionSchema>;
 
 export const AgentTraceEntrySchema = z.object({
   agent: z.enum([
+    "SecurityGuard",
     "Extractor",
     "Vision",
     "Prioritizer",
@@ -40,6 +42,7 @@ export const AgentTraceEntrySchema = z.object({
     "Fallback",
   ]),
   version: z.string(),
+  agent_ref: z.string().optional(),
   duration_ms: z.number(),
   summary: z.string(),
 });
@@ -86,10 +89,24 @@ export interface SourceMessageRecord {
   injection_detected: boolean;
 }
 
+export interface OperatorFieldDiff {
+  field: string;
+  before: string | null;
+  after: string | null;
+}
+
 export interface OperatorActionRecord {
   id: string;
-  action_type: "confirm" | "edit" | "reject" | "approve_plan" | "revoke_plan";
+  action_type:
+    | "confirm"
+    | "edit"
+    | "reject"
+    | "resolve"
+    | "reopen"
+    | "approve_plan"
+    | "revoke_plan";
   note: string;
+  diffs?: OperatorFieldDiff[];
   created_at: string;
 }
 
@@ -173,7 +190,13 @@ export type UrgencyConfusionMatrix = Record<Urgency, Record<Urgency, number>>;
 export interface EvalBenchmarkSummary {
   run_at: string;
   mode: "gemini" | "fallback";
+  split?: "dev" | "heldout" | "all";
+  model_used?: string;
   total_cases: number;
+  live_ai_cases?: number;
+  fallback_cases?: number;
+  claims_checked?: number;
+  post_audit_hallucinations?: number;
   urgency_accuracy_pct: number;
   critical_recall_pct: number;
   critical_precision_pct: number;
@@ -226,7 +249,7 @@ export const TriageRequestSchema = z.object({
 });
 
 export const VerifyActionSchema = z.object({
-  action: z.enum(["confirm", "edit", "reject"]),
+  action: z.enum(["confirm", "edit", "reject", "resolve", "reopen"]),
   edits: z
     .object({
       location: z.string().max(160).nullable().optional(),
@@ -448,6 +471,7 @@ export const CommandChatRoleSchema = z.enum([
 export type CommandChatRole = z.infer<typeof CommandChatRoleSchema>;
 
 export const CommandChatModelSchema = z.enum([
+  "gemini-3.5-flash-lite",
   "gemini-4-hydrogen",
   "gemini-3.1-flash-lite",
 ]);

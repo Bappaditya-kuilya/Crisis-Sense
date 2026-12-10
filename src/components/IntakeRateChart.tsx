@@ -61,7 +61,7 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
             <strong className="font-mono font-bold text-[#B91C1C] dark:text-rose-400">
               {data.peakHourCount}/hr
             </strong>{" "}
-            <span className="font-mono text-[11px] text-slate-400">({data.peakHourLabel})</span>
+            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">({data.peakHourLabel})</span>
           </span>
           <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
           <span>
@@ -170,7 +170,7 @@ export function IntakeRateChart({ data, t }: IntakeRateChartProps) {
           </button>
         </div>
 
-        <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
           Avg {data.avgPerHour}/hr · Rolling 24h window
         </span>
       </div>

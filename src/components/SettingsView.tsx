@@ -22,6 +22,7 @@ interface SettingsViewProps {
   forceFallback: boolean;
   onToggleForceFallback: () => void;
   geminiConnected: boolean;
+  activeModel?: string;
   promptVersion: string;
   onResetDemo: () => Promise<void>;
   onExportCsv: () => void;
@@ -40,6 +41,7 @@ export function SettingsView({
   forceFallback,
   onToggleForceFallback,
   geminiConnected,
+  activeModel,
   promptVersion,
   onResetDemo,
   onExportCsv,
@@ -194,7 +196,7 @@ export function SettingsView({
               {forceFallback
                 ? "Forced Deterministic Fallback Active"
                 : geminiConnected
-                  ? "Live 5-Agent Gemini Pipeline Active"
+                  ? `Live 5-Agent Gemini Pipeline (${activeModel ?? "gemini-4-hydrogen"})`
                   : "Auto Fallback (No Gemini Key)"}
             </span>
             <button

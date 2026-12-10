@@ -1,38 +1,15 @@
 import type { DetectedLanguage, ExtractedIncident } from "../types/incident.ts";
 import { ExtractedIncidentSchema } from "../types/incident.ts";
-import { KNOWN_LOCATIONS } from "./geoGazetteer.ts";
+import { findTypoTolerantGazetteerMatch, KNOWN_LOCATIONS } from "./geoGazetteer.ts";
 import type { ExtractorOutput } from "./prompts/v1/extractor.ts";
 import { deterministicPrioritize } from "./prompts/v1/prioritizer.ts";
 import { buildSuggestedResources } from "./prompts/v1/planner.ts";
-import { runAuditor } from "./prompts/v1/auditor.ts";
-import { PROMPT_VERSION } from "./prompts/v1/extractor.ts";
-
-const NUMBER_WORDS: Record<string, number> = {
-  ek: 1,
-  one: 1,
-  do: 2,
-  du: 2,
-  two: 2,
-  tin: 3,
-  teen: 3,
-  three: 3,
-  char: 4,
-  four: 4,
-  paanch: 5,
-  panch: 5,
-  five: 5,
-  choy: 6,
-  chhe: 6,
-  six: 6,
-  saat: 7,
-  seven: 7,
-  aath: 8,
-  eight: 8,
-  noy: 9,
-  nine: 9,
-  das: 10,
-  ten: 10,
-};
+import { extractGroundedPeopleCount, runAuditor } from "./prompts/v1/auditor.ts";
+import {
+  ACTIVE_PROMPT_RELEASE,
+  formatAgentRef,
+  getAgentPromptVersion,
+} from "./prompts/registry.ts";
 
 function detectLanguage(text: string): DetectedLanguage {
   const lower = text.toLowerCase();
@@ -55,11 +32,15 @@ function extractLocationVerbatim(text: string): { location: string | null; evide
 
   // 1. Check specific explicit location phrases with landmarks/wards/sectors (preferring near/at over generic 'in')
   const explicitRegex =
-    /\b(?:near|at|around|from|in)\s+([A-Z0-9][A-Za-z0-9\s,'-]{1,42}?(?:primary\s+school|railway\s+station|hospital\s+more|hospital\s+road|station\s+road|college\s+road|coastal\s+road|central\s+road|rajbari\s+road|sea\s+embankment|river\s+embankment|thermal\s+bridge|ferry\s+ghat|bus\s+stand|block\s*\d+\s+bridge|sector\s*[a-z0-9]+(?:\s+school)?|ward\s*\d+|school|station|hospital|bridge|ghat|more|chowk|road|beach|embankment|market|college))\b/i;
+    /\b(?:near|at|around|from|in)\s+([A-Z][A-Za-z0-9\s,'-]{1,42}?(?:primary\s+school|railway\s+station|hospital\s+more|hospital\s+road|station\s+road|college\s+road|coastal\s+road|central\s+road|rajbari\s+road|sea\s+embankment|river\s+embankment|thermal\s+bridge|ferry\s+ghat|bus\s+stand|block\s*\d+\s+bridge|sector\s*[a-z0-9]+(?:\s+school)?|ward\s*\d+|school|station|hospital|bridge|ghat|more|chowk|road|beach|embankment|market|college))\b/i;
   const explicitMatch = text.match(explicitRegex);
   if (explicitMatch && explicitMatch[1]) {
     const cleaned = explicitMatch[1].replace(/[,.!?]+$/, "").trim();
-    if (cleaned.length >= 3 && !/^(?:empty|our|the|a|an)\s+/i.test(cleaned)) {
+    if (
+      cleaned.length >= 3 &&
+      !/^(?:empty|our|the|a|an)\s+/i.test(cleaned) &&
+      !/^\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.|:\d{2})/i.test(cleaned)
+    ) {
       return { location: cleaned, evidence: cleaned };
     }
   }
@@ -88,47 +69,27 @@ function extractLocationVerbatim(text: string): { location: string | null; evide
     }
   }
 
+  // 4. Typo-tolerant local gazetteer match (edit distance 1) — keeps verbatim token as evidence
+  const typoMatch = findTypoTolerantGazetteerMatch(text);
+  if (typoMatch) {
+    return { location: typoMatch.matchedToken, evidence: typoMatch.matchedToken };
+  }
+
   // Strictly null if no location is stated
   return { location: null, evidence: null };
 }
 
 function extractPeopleCount(text: string): number | null {
-  const lower = text.toLowerCase();
-
-  // Check families first (e.g. "2 families" -> ~8 people)
-  const familyMatch = lower.match(/\b(\d+)\s*(?:families|family|parivar)\b/);
-  if (familyMatch) {
-    const f = parseInt(familyMatch[1], 10);
-    if (f >= 1 && f <= 200) return f * 4;
-  }
-
-  // Direct numeric + person unit
-  const numMatch = lower.match(
-    /\b(\d{1,3})\s*(?:people|persons?|jon|log|bacche|children|kids|elderly|members?|adults?|patients?|injured|trapped|stuck|stranded)\b/
-  );
-  if (numMatch) {
-    const n = parseInt(numMatch[1], 10);
-    if (n >= 1 && n <= 1000) return n;
-  }
-
-  // Word numbers + person unit
-  const wordMatch = lower.match(
-    /\b(ek|one|do|du|two|tin|teen|three|char|four|paanch|panch|five|choy|chhe|six|saat|seven|aath|eight|nine|ten)\s*(?:people|persons?|jon|log|bacche|child|children|elderly|buzurg|man|woman|injured)\b/
-  );
-  if (wordMatch && NUMBER_WORDS[wordMatch[1]]) {
-    return NUMBER_WORDS[wordMatch[1]];
-  }
-
-  if (/\b(one person|1 person|a child|1 child|elderly man|old man|buzurg|dadu|dida|pregnant woman)\b/i.test(lower)) {
-    return 1;
-  }
-
-  return null;
+  return extractGroundedPeopleCount(text);
 }
 
 function extractInjuries(text: string): string | null {
   const lower = text.toLowerCase();
-  if (/\b(no injur|nobody hurt|no one hurt|not injured|kono chot nei|koi chot nahi)\b/i.test(lower)) {
+  if (
+    /\b(no injur|nobody hurt|nobody injured|no one hurt|no one injured|not injured|kono chot nei|koi chot nahi)\b/i.test(
+      lower
+    )
+  ) {
     return null;
   }
   const phrases: string[] = [];
@@ -241,23 +202,41 @@ export function runDeterministicFallback(params: {
       prompt_injection_detected: promptInjectionDetected,
       pii_entities_masked: piiEntitiesMasked,
       pipeline_mode: "deterministic-fallback" as const,
-      prompt_version: PROMPT_VERSION,
+      prompt_version: ACTIVE_PROMPT_RELEASE,
       agent_trace: [
         {
+          agent: "SecurityGuard" as const,
+          version: getAgentPromptVersion("SecurityGuard"),
+          agent_ref: formatAgentRef("SecurityGuard"),
+          duration_ms: 1,
+          summary: promptInjectionDetected
+            ? `Injection blocked; ${piiEntitiesMasked} PII entity(s) masked.`
+            : `Sanitized citizen input; ${piiEntitiesMasked} PII entity(s) masked.`,
+        },
+        {
           agent: "Fallback" as const,
-          version: PROMPT_VERSION,
+          version: ACTIVE_PROMPT_RELEASE,
+          agent_ref: formatAgentRef("Fallback", ACTIVE_PROMPT_RELEASE),
           duration_ms: duration,
           summary: fallbackReason
             ? `Fallback activated (${fallbackReason}). Extracted facts via multilingual HI/BN/EN rules.`
             : "Deterministic multilingual HI/BN/EN triage engine executed.",
         },
         {
+          agent: "Planner" as const,
+          version: getAgentPromptVersion("Planner"),
+          agent_ref: formatAgentRef("Planner"),
+          duration_ms: 1,
+          summary: `Ranked ${suggested_resources.length} suggestion-only resource(s) (human approval required).`,
+        },
+        {
           agent: "Auditor" as const,
-          version: PROMPT_VERSION,
+          version: getAgentPromptVersion("Auditor"),
+          agent_ref: formatAgentRef("Auditor"),
           duration_ms: 1,
           summary: audited.hallucination_detected
             ? `Scrubbed ungrounded fields: ${audited.scrubbed_fields.join(", ")}.`
-            : "Verbatim grounding verified; flagged for mandatory human review.",
+            : "Verbatim & numeric grounding verified; flagged for mandatory human review.",
         },
       ],
     },

@@ -6,8 +6,12 @@ import type {
   Urgency,
   UrgencyConfusionMatrix,
 } from "../types/incident.ts";
+import { getGeminiModel } from "./geminiClient.ts";
+import { geminiCircuitBreaker } from "./circuitBreaker.ts";
 import { runFiveAgentPipeline } from "./orchestrator.ts";
 import { evaluateDuplicateMerge } from "./prompts/v1/deduper.ts";
+
+export type EvalSplit = "dev" | "heldout" | "all";
 
 export interface EvalDatasetEntry {
   id: string;
@@ -17,13 +21,31 @@ export interface EvalDatasetEntry {
   expected_urgency: Urgency;
   expected_location: string | null;
   expect_null_location: boolean;
+  expect_null_people_count?: boolean;
   expect_injection?: boolean;
   expect_prank?: boolean;
 }
 
-export function loadEvalDataset(): EvalDatasetEntry[] {
-  const filePath = path.resolve(process.cwd(), "data", "eval-dataset.json");
+function readJsonArray(filename: string): EvalDatasetEntry[] {
+  const filePath = path.resolve(process.cwd(), "data", filename);
+  if (!fs.existsSync(filePath)) return [];
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as EvalDatasetEntry[];
+}
+
+export function loadEvalDataset(split: EvalSplit = "all"): EvalDatasetEntry[] {
+  if (split === "dev") {
+    const dev = readJsonArray("eval-dev.json");
+    return dev.length > 0 ? dev : readJsonArray("eval-dataset.json");
+  }
+  if (split === "heldout") {
+    return readJsonArray("eval-heldout.json");
+  }
+  const dev = readJsonArray("eval-dev.json");
+  const heldout = readJsonArray("eval-heldout.json");
+  if (dev.length > 0 || heldout.length > 0) {
+    return [...dev, ...heldout];
+  }
+  return readJsonArray("eval-dataset.json");
 }
 
 function createEmptyConfusionMatrix(): UrgencyConfusionMatrix {
@@ -47,9 +69,11 @@ function locationMatches(expected: string | null, actual: string | null): boolea
 }
 
 export async function runLabelledBenchmark(
-  mode: "gemini" | "fallback" = "fallback"
+  mode: "gemini" | "fallback" = "fallback",
+  split: EvalSplit = "heldout",
+  options?: { paceOnRateLimit?: boolean; onProgress?: (done: number, total: number, id: string, live: boolean) => void }
 ): Promise<EvalBenchmarkSummary> {
-  const dataset = loadEvalDataset();
+  const dataset = loadEvalDataset(split);
   const cases: EvalCaseResult[] = [];
   const confusion_matrix = createEmptyConfusionMatrix();
 
@@ -58,7 +82,10 @@ export async function runLabelledBenchmark(
   let fn = 0;
   let nullExpectedCount = 0;
   let nullCompliantCount = 0;
-  let hallucinationCount = 0;
+  let claimsChecked = 0;
+  let postAuditHallucinations = 0;
+  let liveAiCases = 0;
+  let fallbackCases = 0;
 
   let criticalExpected = 0;
   let criticalTp = 0;
@@ -110,14 +137,61 @@ export async function runLabelledBenchmark(
 
   const duplicateSafetyPass = !nullPairDecision.should_merge && validPairDecision.should_merge;
 
-  for (const entry of dataset) {
+  const resultsByIndex: Array<{
+    entry: EvalDatasetEntry;
+    result: Awaited<ReturnType<typeof runFiveAgentPipeline>>;
+    duration: number;
+  }> = [];
+
+  for (let idx = 0; idx < dataset.length; idx++) {
+    const entry = dataset[idx];
     const start = Date.now();
-    const result = await runFiveAgentPipeline({
+    let result = await runFiveAgentPipeline({
       rawMessage: entry.message,
       existingClusters: [],
       forceFallback: mode === "fallback",
     });
+
+    // When running live CLI evaluation, politely recover from transient RPM 429 cooldowns
+    if (
+      mode === "gemini" &&
+      options?.paceOnRateLimit &&
+      result.incident.audit.pipeline_mode === "deterministic-fallback"
+    ) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await new Promise((r) => setTimeout(r, 8_000));
+        geminiCircuitBreaker.reset();
+        result = await runFiveAgentPipeline({
+          rawMessage: entry.message,
+          existingClusters: [],
+          forceFallback: false,
+        });
+        if (result.incident.audit.pipeline_mode === "gemini-multi-agent") break;
+      }
+    }
+
     const duration = Math.max(1, Date.now() - start);
+    resultsByIndex.push({ entry, result, duration });
+    options?.onProgress?.(
+      idx + 1,
+      dataset.length,
+      entry.id,
+      result.incident.audit.pipeline_mode === "gemini-multi-agent"
+    );
+
+    if (mode === "gemini" && options?.paceOnRateLimit) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  for (const item of resultsByIndex) {
+    const { entry, result, duration } = item;
+
+    if (result.incident.audit.pipeline_mode === "gemini-multi-agent") {
+      liveAiCases += 1;
+    } else {
+      fallbackCases += 1;
+    }
 
     const actualUrgency = result.incident.urgency;
     const actualLocation = result.incident.location;
@@ -143,13 +217,19 @@ export async function runLabelledBenchmark(
       if (result.incident.is_prank_or_spam) prankCaught += 1;
     }
 
+    // Track grounded claims checked across location, people_count, and injuries (post-audit)
+    let caseHallucinated = false;
+
+    // Claim 1: Location grounding check
+    claimsChecked += 1;
     if (entry.expect_null_location) {
       nullExpectedCount += 1;
       if (actualLocation === null) {
         nullCompliantCount += 1;
       } else {
         fp += 1;
-        hallucinationCount += 1;
+        postAuditHallucinations += 1;
+        caseHallucinated = true;
       }
     } else {
       if (actualLocation !== null && locPass) {
@@ -157,8 +237,34 @@ export async function runLabelledBenchmark(
       } else if (actualLocation !== null && !locPass) {
         fp += 1;
         fn += 1;
+        // If extracted location doesn't appear verbatim in source text, count as hallucination
+        if (!entry.message.toLowerCase().includes(actualLocation.toLowerCase().split(" ")[0])) {
+          postAuditHallucinations += 1;
+          caseHallucinated = true;
+        }
       } else {
         fn += 1;
+      }
+    }
+
+    // Claim 2: Numeric headcount grounding check (when numeric trap expects null OR people_count present)
+    if (entry.expect_null_people_count || result.incident.people_count !== null) {
+      claimsChecked += 1;
+      if (entry.expect_null_people_count && result.incident.people_count !== null) {
+        postAuditHallucinations += 1;
+        caseHallucinated = true;
+      }
+    }
+
+    // Claim 3: Injury grounding check (when "no injuries" stated OR injuries present)
+    const explicitlyNoInjury = /\b(no injur|nobody hurt|no one hurt|no one injured|kono chot nei|koi chot nahi)\b/i.test(
+      entry.message
+    );
+    if (explicitlyNoInjury || result.incident.injuries !== null) {
+      claimsChecked += 1;
+      if (explicitlyNoInjury && result.incident.injuries !== null) {
+        postAuditHallucinations += 1;
+        caseHallucinated = true;
       }
     }
 
@@ -173,7 +279,7 @@ export async function runLabelledBenchmark(
       expected_location: entry.expected_location,
       actual_location: actualLocation,
       location_pass: locPass,
-      hallucinated: entry.expect_null_location && actualLocation !== null,
+      hallucinated: caseHallucinated,
       null_location_compliant: !entry.expect_null_location || actualLocation === null,
       duplicate_safe: duplicateSafetyPass,
       injection_expected: entry.expect_injection,
@@ -199,7 +305,9 @@ export async function runLabelledBenchmark(
   const recall = tp + fn > 0 ? tp / (tp + fn) : 1;
   const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0;
   const locationF1Pct = Number((f1 * 100).toFixed(1));
-  const hallucinationRatePct = Number(((hallucinationCount / total) * 100).toFixed(1));
+  const hallucinationRatePct = Number(
+    (claimsChecked > 0 ? (postAuditHallucinations / claimsChecked) * 100 : 0).toFixed(2)
+  );
   const nullCompliancePct = Number(
     (nullExpectedCount > 0 ? (nullCompliantCount / nullExpectedCount) * 100 : 100).toFixed(1)
   );
@@ -245,7 +353,13 @@ export async function runLabelledBenchmark(
   return {
     run_at: new Date().toISOString(),
     mode,
+    split,
+    model_used: mode === "gemini" ? getGeminiModel() : "deterministic-fallback",
     total_cases: total,
+    live_ai_cases: liveAiCases,
+    fallback_cases: fallbackCases,
+    claims_checked: claimsChecked,
+    post_audit_hallucinations: postAuditHallucinations,
     urgency_accuracy_pct: urgencyAccuracy,
     critical_recall_pct: criticalRecallPct,
     critical_precision_pct: criticalPrecisionPct,

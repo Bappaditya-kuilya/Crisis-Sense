@@ -1,5 +1,10 @@
 import type { Content, GenerateContentResponse } from "@google/genai";
-import { getGeminiClient, hasGeminiApiKey } from "./geminiClient.ts";
+import {
+  getGeminiClient,
+  getGeminiFastModel,
+  getGeminiModel,
+  hasGeminiApiKey,
+} from "./geminiClient.ts";
 import { runSecurityGuard } from "./security.ts";
 import type {
   CoastalWeatherSnapshot,
@@ -66,7 +71,7 @@ export const CHAT_PERSONAS: Record<CommandChatRole, ChatPersonaConfig> = {
     id: "rapid_field_guide",
     title: "Rapid Field & First-Aid Guide",
     subtitle: "Fast, bite-sized life-safety steps, SMS code help, and shelter lookup (Flash-Lite).",
-    defaultModel: "gemini-3.1-flash-lite",
+    defaultModel: "gemini-3.5-flash-lite",
     systemRole: [
       "You are the CrisisSense Rapid Field Safety Guide powered by Gemini Flash-Lite for fast emergency guidance.",
       "Your responsibilities:",
@@ -209,14 +214,21 @@ export function classifyGeminiChatError(err: unknown): {
     return {
       status: 429,
       message:
-        "Gemini rate limit or quota reached. Try switching to Fast mode (gemini-3.1-flash-lite) or check your API key quota in Settings > Secrets.",
+        "Gemini rate limit or quota reached. Try switching to Fast mode (gemini-3.5-flash-lite) or check your API key quota in Settings > Secrets.",
     };
   }
   if (/NOT_FOUND|404/i.test(raw)) {
     return {
       status: 404,
       message:
-        "Requested Gemini model was not found for this key. Try switching between gemini-4-hydrogen and gemini-3.1-flash-lite.",
+        "Requested Gemini model was not found for this key. Try switching between gemini-4-hydrogen and gemini-3.5-flash-lite.",
+    };
+  }
+  if (/UNAVAILABLE|503|high demand|overloaded/i.test(raw)) {
+    return {
+      status: 503,
+      message:
+        "gemini-4-hydrogen is temporarily experiencing high demand (HTTP 503). Retry in a moment or switch to Fast · Flash-Lite (gemini-3.5-flash-lite).",
     };
   }
   return {
@@ -260,7 +272,9 @@ export async function runCommandChatTurn(params: {
   }
 
   const personaConfig = CHAT_PERSONAS[params.persona];
-  const selectedModel: CommandChatModel = params.model ?? personaConfig.defaultModel;
+  const envDefault =
+    params.persona === "rapid_field_guide" ? getGeminiFastModel() : getGeminiModel();
+  const selectedModel = (params.model ?? envDefault ?? personaConfig.defaultModel) as CommandChatModel;
   const guarded = runSecurityGuard(params.message);
   const { promptBlock, summary } = buildOperationalContextBlock(params.context);
   const systemInstruction = buildSystemInstruction(params.persona, promptBlock);
@@ -326,7 +340,9 @@ export async function streamCommandChatTurn(params: {
   }
 
   const personaConfig = CHAT_PERSONAS[params.persona];
-  const selectedModel: CommandChatModel = params.model ?? personaConfig.defaultModel;
+  const envDefault =
+    params.persona === "rapid_field_guide" ? getGeminiFastModel() : getGeminiModel();
+  const selectedModel = (params.model ?? envDefault ?? personaConfig.defaultModel) as CommandChatModel;
   const guarded = runSecurityGuard(params.message);
   const { promptBlock, summary } = buildOperationalContextBlock(params.context);
   const systemInstruction = buildSystemInstruction(params.persona, promptBlock);

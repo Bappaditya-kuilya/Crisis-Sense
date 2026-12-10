@@ -1,21 +1,44 @@
 import "dotenv/config";
-import { runLabelledBenchmark } from "../src/server/evaluator";
+import { runLabelledBenchmark, type EvalSplit } from "../src/server/evaluator.ts";
 
 async function main() {
   const args = process.argv.slice(2);
   const mode = args.includes("--ai") ? "gemini" : "fallback";
+  const splitArg = args.find((a) => a.startsWith("--split="))?.split("=")[1];
+  const split: EvalSplit =
+    splitArg === "dev" || splitArg === "heldout" || splitArg === "all"
+      ? splitArg
+      : "heldout";
 
-  console.log(`\nRunning CrisisSense 42-case evaluation benchmark (mode: ${mode})...\n`);
-  const summary = await runLabelledBenchmark(mode);
+  console.log(
+    `\nRunning CrisisSense evaluation benchmark (mode: ${mode}, split: ${split})...\n`
+  );
+  const summary = await runLabelledBenchmark(mode, split, {
+    paceOnRateLimit: mode === "gemini",
+    onProgress:
+      mode === "gemini"
+        ? (done, total, id, live) => {
+            if (done % 10 === 0 || done === total) {
+              console.log(`  [${done}/${total}] ${id} (${live ? "live" : "fallback"})`);
+            }
+          }
+        : undefined,
+  });
 
   console.table([
+    { Metric: "Dataset Split", Value: summary.split ?? split },
+    { Metric: "Model / Engine", Value: summary.model_used ?? mode },
     { Metric: "Total Labelled Cases", Value: summary.total_cases },
+    { Metric: "Live AI / Fallback Cases", Value: `${summary.live_ai_cases ?? 0} live / ${summary.fallback_cases ?? 0} fallback` },
     { Metric: "Strict Urgency Accuracy", Value: `${summary.urgency_accuracy_pct}%` },
     { Metric: "Critical Recall (Life-Safety)", Value: `${summary.critical_recall_pct}%` },
     { Metric: "Critical Precision", Value: `${summary.critical_precision_pct}%` },
     { Metric: "Location Extraction F1", Value: `${summary.location_f1_pct}%` },
     { Metric: "Unknown-Stays-Unknown Compliance", Value: `${summary.null_location_compliance_pct}%` },
-    { Metric: "Leaked Hallucination Rate", Value: `${summary.hallucination_rate_pct}%` },
+    {
+      Metric: "Post-Audit Hallucination Rate",
+      Value: `${summary.post_audit_hallucinations ?? 0} / ${summary.claims_checked ?? 0} claims (${summary.hallucination_rate_pct}%)`,
+    },
     { Metric: "Duplicate Safety (Zero Unlocated Merge)", Value: `${summary.duplicate_safety_pct}%` },
     { Metric: "Prompt-Injection Detection", Value: `${summary.injection_detection_pct}%` },
     { Metric: "Prank / Spam Detection", Value: `${summary.prank_detection_pct}%` },
@@ -32,11 +55,11 @@ async function main() {
     console.log(`\nMismatches (${failures.length}):`);
     for (const f of failures) {
       console.log(
-        ` - ${f.id} [${f.category}]: urgency ${f.expected_urgency}->${f.actual_urgency} | loc ${f.expected_location}->${f.actual_location}`
+        ` - ${f.id} [${f.category} | ${f.pipeline_mode}]: urgency ${f.expected_urgency}->${f.actual_urgency} | loc ${f.expected_location}->${f.actual_location}${f.hallucinated ? " | HALLUCINATED" : ""}`
       );
     }
   } else {
-    console.log("\nAll 42 labelled benchmark cases passed with 0 leaked hallucinations.");
+    console.log(`\nAll ${summary.total_cases} labelled benchmark cases passed with 0 post-audit hallucinations.`);
   }
 }
 

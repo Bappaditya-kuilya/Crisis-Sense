@@ -1,0 +1,44 @@
+name: Deploy CrisisSense to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Runs only when Workload Identity Federation repository variables are configured
+    if: ${{ vars.WIF_PROVIDER != '' && vars.WIF_SERVICE_ACCOUNT != '' && vars.GCP_PROJECT_ID != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - name: Deploy to Google Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ vars.CLOUD_RUN_SERVICE || 'crisissense' }}
+          region: ${{ vars.GCP_REGION || 'asia-southeast1' }}
+          source: .
+          # Pin min=1 max=1 for demo continuity so in-container SQLite state survives idle gaps.
+          # Note: SQLite on Cloud Run local filesystem is still ephemeral across new revisions/restarts.
+          flags: >-
+            --allow-unauthenticated
+            --port=3000
+            --min-instances=1
+            --max-instances=1
+            --memory=1Gi
+            --cpu=1
+            --timeout=300
+            --set-env-vars=NODE_ENV=production,GEMINI_MODEL=${{ vars.GEMINI_MODEL || 'gemini-4-hydrogen' }},GEMINI_FAST_MODEL=${{ vars.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite' }}

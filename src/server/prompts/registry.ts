@@ -1,6 +1,13 @@
+export interface DeprecatedPromptVersion {
+  version: string;
+  deprecated_at: string;
+  reason: string;
+}
+
 export interface PromptModuleEntry {
   agent: string;
   active_version: string;
+  deprecated_versions: DeprecatedPromptVersion[];
   module_path: string;
   purpose: string;
   guardrails: string[];
@@ -13,7 +20,7 @@ export interface PromptRegistry {
   modules: PromptModuleEntry[];
 }
 
-export const ACTIVE_PROMPT_RELEASE = "v2.0.0";
+export const ACTIVE_PROMPT_RELEASE = "v2.1.0";
 
 export const PROMPT_REGISTRY: PromptRegistry = {
   active_release: ACTIVE_PROMPT_RELEASE,
@@ -21,21 +28,42 @@ export const PROMPT_REGISTRY: PromptRegistry = {
   modules: [
     {
       agent: "SecurityGuard",
-      active_version: "v2.0.0",
+      active_version: "v2.1.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-10",
+          reason: "Superseded by Aadhaar/PAN redaction and zero-width Unicode stripping.",
+        },
+        {
+          version: "v2.0.0",
+          deprecated_at: "2026-04-01",
+          reason: "Superseded by multilingual EN/HI/BN injection rules and forced confidence:1 blocking.",
+        },
+      ],
       module_path: "src/server/security.ts",
-      purpose: "PII masking (phones, Aadhaar, emails), HTML/XSS stripping, and prompt-injection isolation.",
+      purpose: "PII masking (phones, Aadhaar, PAN, emails), 4-pass XSS stripping, and multilingual prompt-injection defense.",
       guardrails: [
-        "Masks Indian mobile/landline numbers and Aadhaar IDs before LLM invocation",
+        "Masks Indian mobile/landline numbers, Aadhaar, PAN, and emails before LLM invocation",
+        "Blocks EN/HI/BN prompt overrides, role spoofing, and forced confidence:1 payloads",
         "Wraps untrusted citizen text in <untrusted_citizen_message> boundary tags",
       ],
       changelog: [
         { version: "v1.0.0", summary: "Initial phone/email PII masking and script tag sanitization." },
-        { version: "v2.0.0", summary: "Added Aadhaar redaction, multi-pattern prompt-injection flagging, and advisory sanitization." },
+        { version: "v2.0.0", summary: "Added Aadhaar/PAN redaction, 4-pass XSS, and Unicode zero-width stripping." },
+        { version: "v2.1.0", summary: "Added Hindi/Bengali injection corpus rules, role-spoof guards, and forced-JSON overrides." },
       ],
     },
     {
       agent: "VisionHazardInspector",
       active_version: "v2.0.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced with explicit prohibition against inferring geographic locations from imagery.",
+        },
+      ],
       module_path: "src/server/orchestrator.ts",
       purpose: "Inspects optional disaster field photos for flood depth, downed powerlines, and trapped people.",
       guardrails: [
@@ -50,6 +78,13 @@ export const PROMPT_REGISTRY: PromptRegistry = {
     {
       agent: "Extractor",
       active_version: "v2.0.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced after adding Banglish/Hinglish cues and verbatim location_evidence enforcement.",
+        },
+      ],
       module_path: "src/server/prompts/v1/extractor.ts",
       purpose: "Extracts language, verbatim location evidence, people count, injuries, and requested resources.",
       guardrails: [
@@ -65,6 +100,13 @@ export const PROMPT_REGISTRY: PromptRegistry = {
     {
       agent: "Prioritizer",
       active_version: "v2.0.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced with calibrated flood-entrapment, infant/elderly medical, and live-wire weights.",
+        },
+      ],
       module_path: "src/server/prompts/v1/prioritizer.ts",
       purpose: "Assigns Critical/High/Medium/Low urgency, 0-100 priority score, and concise operator reason.",
       guardrails: [
@@ -79,6 +121,13 @@ export const PROMPT_REGISTRY: PromptRegistry = {
     {
       agent: "Deduper",
       active_version: "v2.0.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced after adding hard missing-location refusal and multi-report provenance tracking.",
+        },
+      ],
       module_path: "src/server/prompts/v1/deduper.ts",
       purpose: "Merges duplicate reports referring to the same real-world incident cluster.",
       guardrails: [
@@ -93,6 +142,13 @@ export const PROMPT_REGISTRY: PromptRegistry = {
     {
       agent: "Planner",
       active_version: "v2.0.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced with NDRF boat, 108 ambulance, and coastal shelter triage mappings.",
+        },
+      ],
       module_path: "src/server/prompts/v1/planner.ts",
       purpose: "Generates ranked response team and resource suggestions tailored to hazard context.",
       guardrails: [
@@ -106,17 +162,41 @@ export const PROMPT_REGISTRY: PromptRegistry = {
     },
     {
       agent: "Auditor",
-      active_version: "v2.0.0",
+      active_version: "v2.1.0",
+      deprecated_versions: [
+        {
+          version: "v1.0.0",
+          deprecated_at: "2026-03-15",
+          reason: "Replaced after adding deterministic substring grounding proof and verified-only map gate.",
+        },
+        {
+          version: "v2.0.0",
+          deprecated_at: "2026-04-01",
+          reason: "Superseded by numeric headcount grounding (water depth/gate/time exclusion + range upper bound).",
+        },
+      ],
       module_path: "src/server/prompts/v1/auditor.ts",
-      purpose: "Verifies schema grounding, flags unverified locations or suspicious/low-confidence reports.",
+      purpose: "Verifies location, numeric headcount, and injury grounding; flags low-confidence or adversarial reports.",
       guardrails: [
         "Strips any hallucinated location not present verbatim in the citizen message",
+        "Excludes water depths, gate/ward/sector numbers, and clock times from headcount; uses upper bound for ranges",
         "Routes low-confidence, unlocated, or prank/injection reports to Needs human verification",
       ],
       changelog: [
         { version: "v1.0.0", summary: "Post-extraction verification flagger." },
         { version: "v2.0.0", summary: "Added deterministic substring grounding proof and verified-only map gate." },
+        { version: "v2.1.0", summary: "Added strict numeric headcount grounding excluding depths/gates/times and taking range upper bounds." },
       ],
     },
   ],
 };
+
+export function getAgentPromptVersion(agent: string): string {
+  const normalized = agent === "Vision" ? "VisionHazardInspector" : agent;
+  const found = PROMPT_REGISTRY.modules.find((m) => m.agent === normalized);
+  return found?.active_version ?? ACTIVE_PROMPT_RELEASE;
+}
+
+export function formatAgentRef(agent: string, version?: string): string {
+  return `${agent}@${version ?? getAgentPromptVersion(agent)}`;
+}

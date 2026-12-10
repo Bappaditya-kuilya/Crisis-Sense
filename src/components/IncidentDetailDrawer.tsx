@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  CheckCheck,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cpu,
   Edit3,
   MapPin,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   X,
@@ -26,7 +28,7 @@ interface IncidentDetailDrawerProps {
   onClose: () => void;
   onVerify: (params: {
     id: string;
-    action: "confirm" | "edit" | "reject";
+    action: "confirm" | "edit" | "reject" | "resolve" | "reopen";
     edits?: {
       location?: string | null;
       people_count?: number | null;
@@ -77,7 +79,7 @@ export function IncidentDetailDrawer({
 
   if (!cluster) return null;
 
-  const handleAction = async (action: "confirm" | "edit" | "reject") => {
+  const handleAction = async (action: "confirm" | "edit" | "reject" | "resolve" | "reopen") => {
     setBusy(true);
     try {
       if (action === "edit") {
@@ -322,15 +324,18 @@ export function IncidentDetailDrawer({
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleAction("confirm")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-[12.5px] font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50"
-                >
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.confirmAction}</span>
-                </button>
+                {cluster.verification_status !== "resolved" &&
+                  cluster.verification_status !== "rejected" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAction("confirm")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-[12.5px] font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                    >
+                      <Check className="w-4 h-4" aria-hidden="true" />
+                      <span>{t.confirmAction}</span>
+                    </button>
+                  )}
                 <button
                   type="button"
                   disabled={busy}
@@ -340,15 +345,41 @@ export function IncidentDetailDrawer({
                   <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.editAction}</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleAction("reject")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 text-[12.5px] font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors disabled:opacity-50"
-                >
-                  <XCircle className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.rejectAction}</span>
-                </button>
+                {cluster.verification_status !== "resolved" &&
+                cluster.verification_status !== "rejected" ? (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="resolve-incident-btn"
+                      disabled={busy}
+                      onClick={() => handleAction("resolve")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/40 text-[12.5px] font-semibold hover:bg-sky-100 dark:hover:bg-sky-950/70 transition-colors disabled:opacity-50"
+                    >
+                      <CheckCheck className="w-4 h-4" aria-hidden="true" />
+                      <span>Resolve</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAction("reject")}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 text-[12.5px] font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors disabled:opacity-50"
+                    >
+                      <XCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>{t.rejectAction}</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="reopen-incident-btn"
+                    disabled={busy}
+                    onClick={() => handleAction("reopen")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 text-[12.5px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-950/70 transition-colors disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reopen Incident</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -513,11 +544,8 @@ export function IncidentDetailDrawer({
                 {cluster.audit.agent_trace.map((step, idx) => (
                   <div key={`${step.agent}-${idx}`} className="py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {step.agent}{" "}
-                        <span className="font-mono text-[11px] font-normal text-slate-400">
-                          {step.version}
-                        </span>
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        {step.agent_ref ?? `${step.agent}@${step.version}`}
                       </span>
                       <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                         {step.duration_ms}ms
@@ -540,20 +568,44 @@ export function IncidentDetailDrawer({
                 {cluster.operator_actions.map((act) => (
                   <li
                     key={act.id}
-                    className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/70 rounded-lg px-3 py-2 border border-slate-100 dark:border-slate-800"
+                    className="bg-slate-50 dark:bg-slate-900/70 rounded-lg px-3 py-2 border border-slate-100 dark:border-slate-800 space-y-1.5"
                   >
-                    <span>
-                      <strong className="capitalize text-slate-800 dark:text-slate-100">
-                        {act.action_type.replace("_", " ")}:
-                      </strong>{" "}
-                      {act.note}
-                    </span>
-                    <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
-                      {new Date(act.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        <strong className="capitalize text-slate-800 dark:text-slate-100">
+                          {act.action_type.replace("_", " ")}:
+                        </strong>{" "}
+                        {act.note}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                        {new Date(act.created_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    {act.diffs && act.diffs.length > 0 && (
+                      <div
+                        data-testid="operator-audit-diffs"
+                        className="flex flex-wrap gap-1.5 pt-0.5"
+                      >
+                        {act.diffs.map((d, dIdx) => (
+                          <span
+                            key={`${act.id}-${d.field}-${dIdx}`}
+                            className="inline-flex items-center gap-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:text-slate-200"
+                          >
+                            <span className="text-slate-500 dark:text-slate-400">{d.field}:</span>
+                            <span className="line-through text-rose-700 dark:text-rose-400">
+                              {d.before ?? "∅"}
+                            </span>
+                            <span aria-hidden="true">→</span>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              {d.after ?? "∅"}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -134,6 +134,8 @@ export async function logOperatorActionToCloud(params: {
     | "confirm"
     | "edit"
     | "reject"
+    | "resolve"
+    | "reopen"
     | "approve_plan"
     | "revoke_plan"
     | "publish_advisory"

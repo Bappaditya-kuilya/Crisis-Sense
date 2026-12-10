@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
   Building2,
+  ChevronDown,
+  ChevronRight,
   Home,
   Layers,
   ListChecks,
@@ -42,6 +44,12 @@ interface SidebarProps {
 }
 
 const SIDEBAR_BG_IMAGE = "/src/assets/images/sidebar_rescue_boat_1796741598803.jpg";
+const EXTRA_SECTIONS: ReadonlySet<NavSection> = new Set([
+  "chat",
+  "resources",
+  "advisories",
+  "settings",
+]);
 
 export function Sidebar({
   activeSection,
@@ -55,7 +63,15 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const navItems: Array<{
+  const [extrasOpen, setExtrasOpen] = useState(() => EXTRA_SECTIONS.has(activeSection));
+
+  useEffect(() => {
+    if (EXTRA_SECTIONS.has(activeSection)) {
+      setExtrasOpen(true);
+    }
+  }, [activeSection]);
+
+  const coreItems: Array<{
     id: NavSection;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
@@ -69,6 +85,16 @@ export function Sidebar({
       icon: ListChecks,
       badge: pendingVerifyCount > 0 ? pendingVerifyCount : undefined,
     },
+    { id: "simulation", label: t.navSimulation, icon: Layers },
+    { id: "analytics", label: t.navAnalytics, icon: BarChart3 },
+  ];
+
+  const extraItems: Array<{
+    id: NavSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
     { id: "chat", label: t.navChat, icon: MessageSquare },
     { id: "resources", label: t.navResources, icon: Building2 },
     {
@@ -77,12 +103,51 @@ export function Sidebar({
       icon: Megaphone,
       badge: activeAdvisoryCount > 0 ? activeAdvisoryCount : undefined,
     },
-    { id: "analytics", label: t.navAnalytics, icon: BarChart3 },
-    { id: "simulation", label: t.navSimulation, icon: Layers },
     { id: "settings", label: t.navSettings, icon: Settings },
   ];
 
   const isGeminiActive = geminiConnected && !forceFallback;
+
+  const renderNavItem = (item: {
+    id: NavSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }) => {
+    const Icon = item.icon;
+    const isActive = activeSection === item.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => {
+          onSelect(item.id);
+          onCloseMobile();
+        }}
+        aria-current={isActive ? "page" : undefined}
+        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+          isActive
+            ? "bg-white/10 text-white shadow-sm ring-1 ring-white/10"
+            : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
+        }`}
+      >
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon
+            className={`w-[17px] h-[17px] shrink-0 ${
+              isActive ? "text-[#E54D3D]" : "text-slate-400"
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge !== undefined && (
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-amber-300">
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   const content = (
     <aside className="relative flex flex-col w-[236px] h-full bg-[#121720] dark:bg-[#090E16] text-slate-200 select-none overflow-hidden shrink-0 border-r border-white/5">
@@ -106,7 +171,7 @@ export function Sidebar({
               {t.brand}
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-400">
+          <div className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-300">
             <Activity
               className={`w-3.5 h-3.5 ${isGeminiActive ? "text-emerald-400" : "text-amber-400"}`}
               aria-hidden="true"
@@ -125,42 +190,36 @@ export function Sidebar({
       </div>
 
       {/* Primary navigation */}
-      <nav className="relative z-10 flex-1 px-3 py-1 space-y-0.5 overflow-y-auto" aria-label="Main Navigation">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                onSelect(item.id);
-                onCloseMobile();
-              }}
-              aria-current={isActive ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors whitespace-nowrap ${
-                isActive
-                  ? "bg-white/10 text-white shadow-sm ring-1 ring-white/10"
-                  : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]"
-              }`}
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <Icon
-                  className={`w-[17px] h-[17px] shrink-0 ${
-                    isActive ? "text-[#E54D3D]" : "text-slate-400"
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.badge !== undefined && (
-                <span className="font-mono text-[11px] font-semibold tabular-nums text-amber-300">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav
+        className="relative z-10 flex-1 px-3 py-1 space-y-0.5 overflow-y-auto"
+        aria-label="Main Navigation"
+      >
+        <div className="px-3.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+          Core Triage
+        </div>
+        {coreItems.map(renderNavItem)}
+
+        <div className="pt-3 mt-2 border-t border-white/10">
+          <button
+            type="button"
+            data-testid="sidebar-extras-toggle"
+            aria-expanded={extrasOpen}
+            onClick={() => setExtrasOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-[11.5px] font-semibold uppercase tracking-wider text-slate-300 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+          >
+            <span>Extras ({extraItems.length})</span>
+            {extrasOpen ? (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            )}
+          </button>
+          {extrasOpen && (
+            <div className="mt-0.5 space-y-0.5" data-testid="sidebar-extras-list">
+              {extraItems.map(renderNavItem)}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* Public Citizen SOS Mode Launcher + Pipeline Status */}
@@ -172,7 +231,7 @@ export function Sidebar({
             onOpenCitizenSos();
             onCloseMobile();
           }}
-          className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#E54D3D] hover:bg-[#DC2626] text-white px-3.5 py-2.5 text-[12.5px] font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#C62828] hover:bg-[#B71C1C] text-white px-3.5 py-2.5 text-[12.5px] font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
         >
           <Siren className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t.citizenSosPortal}</span>

@@ -5,6 +5,7 @@ import {
   type AuditInfo,
   type IncidentCluster,
   type OperatorActionRecord,
+  type OperatorFieldDiff,
   type QueueStats,
   type ResourceSuggestion,
   type SourceMessageRecord,
@@ -108,6 +109,7 @@ function hydrateCluster(db: Database.Database, row: Record<string, unknown>): In
         id: String(a.id),
         action_type: a.action_type as OperatorActionRecord["action_type"],
         note: String(a.note),
+        diffs: a.diff_json ? safeJsonParse<OperatorFieldDiff[]>(a.diff_json, []) : undefined,
         created_at: String(a.created_at),
       })
     ),
@@ -357,7 +359,7 @@ export function persistTriagedIncident(params: {
 
 export function verifyIncidentCluster(params: {
   id: string;
-  action: "confirm" | "edit" | "reject";
+  action: "confirm" | "edit" | "reject" | "resolve" | "reopen";
   edits?: {
     location?: string | null;
     people_count?: number | null;
@@ -412,10 +414,60 @@ export function verifyIncidentCluster(params: {
   };
   const nextScore = params.edits?.urgency ? scoreBump[nextUrgency] : existing.priority_score;
 
-  const statusMap: Record<"confirm" | "edit" | "reject", VerificationStatus> = {
+  const statusMap: Record<"confirm" | "edit" | "reject" | "resolve" | "reopen", VerificationStatus> = {
     confirm: "confirmed",
     edit: "edited",
     reject: "rejected",
+    resolve: "resolved",
+    reopen: "needs_verification",
+  };
+  const nextStatus = statusMap[params.action];
+  const nextNeedsVerification = params.action === "reopen" ? 1 : 0;
+
+  // Compute structured field-level audit diffs
+  const diffs: OperatorFieldDiff[] = [];
+  if (existing.verification_status !== nextStatus) {
+    diffs.push({
+      field: "status",
+      before: existing.verification_status,
+      after: nextStatus,
+    });
+  }
+  if (existing.location !== nextLocation) {
+    diffs.push({
+      field: "location",
+      before: existing.location,
+      after: nextLocation,
+    });
+  }
+  if (existing.urgency !== nextUrgency) {
+    diffs.push({
+      field: "urgency",
+      before: existing.urgency,
+      after: nextUrgency,
+    });
+  }
+  if (existing.people_count !== nextPeople) {
+    diffs.push({
+      field: "people_count",
+      before: existing.people_count === null ? null : String(existing.people_count),
+      after: nextPeople === null ? null : String(nextPeople),
+    });
+  }
+  if (existing.injuries !== nextInjuries) {
+    diffs.push({
+      field: "injuries",
+      before: existing.injuries,
+      after: nextInjuries,
+    });
+  }
+
+  const defaultNoteMap: Record<"confirm" | "edit" | "reject" | "resolve" | "reopen", string> = {
+    confirm: "Operator confirmed AI triage extraction.",
+    edit: "Operator edited and verified incident details.",
+    reject: "Operator rejected report as prank/invalid.",
+    resolve: "Operator marked incident as resolved after field confirmation.",
+    reopen: "Operator reopened incident for renewed verification.",
   };
 
   const tx = db.transaction(() => {
@@ -423,7 +475,7 @@ export function verifyIncidentCluster(params: {
       UPDATE incident_clusters
       SET location = ?, location_evidence = ?, lat = ?, lng = ?, location_verified = ?,
           people_count = ?, injuries = ?, urgency = ?, priority_score = ?,
-          needs_human_verification = 0, verification_status = ?, updated_at = ?
+          needs_human_verification = ?, verification_status = ?, updated_at = ?
       WHERE id = ?
     `).run(
       nextLocation,
@@ -435,24 +487,21 @@ export function verifyIncidentCluster(params: {
       nextInjuries,
       nextUrgency,
       nextScore,
-      statusMap[params.action],
+      nextNeedsVerification,
+      nextStatus,
       now,
       existing.id
     );
 
     db.prepare(`
-      INSERT INTO operator_actions (id, cluster_id, action_type, note, created_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO operator_actions (id, cluster_id, action_type, note, diff_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
     `).run(
       actionId,
       existing.id,
       params.action,
-      params.note?.trim() ||
-        (params.action === "confirm"
-          ? "Operator confirmed AI triage extraction."
-          : params.action === "edit"
-            ? "Operator edited and verified incident details."
-            : "Operator rejected report as prank/invalid."),
+      params.note?.trim() || defaultNoteMap[params.action],
+      diffs.length > 0 ? JSON.stringify(diffs) : null,
       now
     );
   });

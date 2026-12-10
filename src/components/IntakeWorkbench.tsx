@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Camera,
+  ChevronDown,
+  ChevronRight,
   FileText,
   ImagePlus,
   Mic,
@@ -133,6 +135,7 @@ export function IntakeWorkbench({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [attachedPhoto, setAttachedPhoto] = useState<{ dataUrl: string; label: string } | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
+  const [extrasOpen, setExtrasOpen] = useState(autoStartVoice);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -244,6 +247,7 @@ export function IntakeWorkbench({
 
   useEffect(() => {
     if (autoStartVoice && tab === "single") {
+      setExtrasOpen(true);
       toggleVoice();
     }
     return () => {
@@ -252,6 +256,12 @@ export function IntakeWorkbench({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStartVoice]);
+
+  useEffect(() => {
+    if (listening || attachedPhoto) {
+      setExtrasOpen(true);
+    }
+  }, [listening, attachedPhoto]);
 
   const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -454,51 +464,21 @@ export function IntakeWorkbench({
                 Raw Citizen Message (English / Hindi / Romanized Bengali)
               </label>
 
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="Voice dictation language"
-                  value={voiceLang}
-                  onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN" | "bn-IN")}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[12px] font-medium text-slate-700 dark:text-slate-200"
-                >
-                  <option value="en-IN">Voice: en-IN</option>
-                  <option value="hi-IN">Voice: hi-IN</option>
-                  <option value="bn-IN">Voice: bn-IN</option>
-                </select>
-                <button
-                  type="button"
-                  data-testid="dictate-voice-btn"
-                  onClick={toggleVoice}
-                  aria-pressed={listening}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${
-                    listening
-                      ? "bg-[#E54D3D] text-white"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
-                  }`}
-                >
-                  {listening ? (
-                    <>
-                      <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Stop Mic</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Dictate</span>
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="button"
+                data-testid="intake-extras-toggle"
+                aria-expanded={extrasOpen}
+                onClick={() => setExtrasOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[12px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                {extrasOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>Extras: Voice FFT &amp; Field Photo</span>
+              </button>
             </div>
-
-            {/* Live Animated Audio Waveform Visualizer during Voice Dictation */}
-            <VoiceWaveformVisualizer
-              active={listening}
-              voiceLang={voiceLang}
-              interimTranscript={interimTranscript}
-              demoMode={voiceDemoActive}
-              onStop={stopVoice}
-            />
 
             <textarea
               id="single-message-input"
@@ -509,77 +489,136 @@ export function IntakeWorkbench({
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-[13.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-slate-400/20 focus:border-slate-500"
             />
 
-            {/* Multimodal Disaster Photo Evidence Strip */}
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
-                  <Camera className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
-                  <span>Field Photo Evidence (Gemini Vision · Optional)</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handlePhotoFileChange}
-                    className="sr-only"
-                    id="field-photo-upload"
-                  />
-                  <label
-                    htmlFor="field-photo-upload"
-                    className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                  >
-                    <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Upload Photo</span>
-                  </label>
-                  {SAMPLE_FIELD_PHOTOS.map((sample) => (
-                    <button
-                      key={sample.id}
-                      type="button"
-                      disabled={photoLoading}
-                      onClick={() => handleAttachSamplePhoto(sample)}
-                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            {/* Collapsible Extras: Voice FFT Dictation + Multimodal Field Photo Check */}
+            {extrasOpen && (
+              <div
+                data-testid="intake-extras-panel"
+                className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 space-y-3"
+              >
+                {/* Voice Dictation + FFT Waveform */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
+                    <Mic className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
+                    <span>Voice Dictation &amp; Live FFT Waveform (EN / HI / BN)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Voice dictation language"
+                      value={voiceLang}
+                      onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN" | "bn-IN")}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11.5px] font-medium text-slate-700 dark:text-slate-200"
                     >
-                      + {sample.label}
+                      <option value="en-IN">Voice: en-IN</option>
+                      <option value="hi-IN">Voice: hi-IN</option>
+                      <option value="bn-IN">Voice: bn-IN</option>
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="dictate-voice-btn"
+                      onClick={toggleVoice}
+                      aria-pressed={listening}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
+                        listening
+                          ? "bg-[#E54D3D] text-white"
+                          : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      }`}
+                    >
+                      {listening ? (
+                        <>
+                          <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Stop Mic</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Dictate</span>
+                        </>
+                      )}
                     </button>
-                  ))}
+                  </div>
                 </div>
-              </div>
 
-              {attachedPhoto && (
-                <div
-                  data-testid="attached-photo-preview"
-                  className="flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-2"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <img
-                      src={attachedPhoto.dataUrl}
-                      alt={`Attached field photo: ${attachedPhoto.label}`}
-                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {attachedPhoto.label}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Inspected for physical hazards only — GPS never guessed from image
-                      </div>
+                <VoiceWaveformVisualizer
+                  active={listening}
+                  voiceLang={voiceLang}
+                  interimTranscript={interimTranscript}
+                  demoMode={voiceDemoActive}
+                  onStop={stopVoice}
+                />
+
+                {/* Multimodal Disaster Photo Evidence Strip */}
+                <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
+                      <Camera className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
+                      <span>Field Photo Evidence (Gemini Vision · Optional)</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handlePhotoFileChange}
+                        className="sr-only"
+                        id="field-photo-upload"
+                      />
+                      <label
+                        htmlFor="field-photo-upload"
+                        className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Upload Photo</span>
+                      </label>
+                      {SAMPLE_FIELD_PHOTOS.map((sample) => (
+                        <button
+                          key={sample.id}
+                          type="button"
+                          disabled={photoLoading}
+                          onClick={() => handleAttachSamplePhoto(sample)}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+                        >
+                          + {sample.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAttachedPhoto(null);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    aria-label="Remove attached field photo"
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+
+                  {attachedPhoto && (
+                    <div
+                      data-testid="attached-photo-preview"
+                      className="flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={attachedPhoto.dataUrl}
+                          alt={`Attached field photo: ${attachedPhoto.label}`}
+                          className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[12px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {attachedPhoto.label}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Inspected for physical hazards only — GPS never guessed from image
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachedPhoto(null);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        aria-label="Remove attached field photo"
+                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {voiceNotice && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">

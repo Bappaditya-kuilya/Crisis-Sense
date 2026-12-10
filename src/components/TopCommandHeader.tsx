@@ -140,7 +140,7 @@ export function TopCommandHeader({
           type="button"
           data-testid="header-open-chat-btn"
           onClick={onOpenChat}
-          aria-label={t.navChat}
+          aria-label={`AI Chat — ${t.navChat}`}
           title={t.navChat}
           className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/90 dark:bg-[#111827]/90 border border-slate-200/90 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 text-[12px] font-semibold transition-colors cursor-pointer shrink-0"
         >
@@ -158,7 +158,7 @@ export function TopCommandHeader({
         >
           <Bell className="w-4 h-4" />
           {bellBadgeCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E54D3D] text-white text-[10px] font-bold font-mono tabular-nums flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C62828] text-white text-[10px] font-bold font-mono tabular-nums flex items-center justify-center">
               {bellBadgeCount}
             </span>
           )}

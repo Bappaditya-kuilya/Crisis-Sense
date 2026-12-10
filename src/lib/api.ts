@@ -29,10 +29,19 @@ export interface HealthResponse {
     modules: Array<{
       agent: string;
       active_version: string;
+      deprecated_versions?: Array<{
+        version: string;
+        deprecated_at: string;
+        reason: string;
+      }>;
       module_path: string;
       purpose: string;
+      guardrails?: string[];
+      changelog?: Array<{ version: string; summary: string }>;
     }>;
   };
+  active_model?: string;
+  fast_model?: string;
   gemini_connected: boolean;
   pipeline_mode: "gemini-multi-agent" | "deterministic-fallback";
   circuit_breaker?: {
@@ -101,7 +110,7 @@ export async function submitTriageMessages(params: {
 
 export async function verifyIncidentApi(params: {
   id: string;
-  action: "confirm" | "edit" | "reject";
+  action: "confirm" | "edit" | "reject" | "resolve" | "reopen";
   edits?: {
     location?: string | null;
     people_count?: number | null;
@@ -188,11 +197,14 @@ export async function fetchLatestEval(): Promise<EvalBenchmarkSummary> {
   return res.json();
 }
 
-export async function runEvalBenchmark(mode: "gemini" | "fallback"): Promise<EvalBenchmarkSummary> {
+export async function runEvalBenchmark(
+  mode: "gemini" | "fallback",
+  split: "dev" | "heldout" | "all" = "heldout"
+): Promise<EvalBenchmarkSummary> {
   const res = await fetch("/api/eval/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mode }),
+    body: JSON.stringify({ mode, split }),
   });
   if (!res.ok) throw new Error("Failed to run benchmark");
   return res.json();

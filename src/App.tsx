@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Info, Radio, X } from "lucide-react";
+import { AlertTriangle, Info, Radio, X } from "lucide-react";
 import type {
   AdvisorySeverity,
   CoastalWeatherSnapshot,
@@ -393,7 +393,7 @@ export default function App() {
 
   const handleVerifyIncident = async (params: {
     id: string;
-    action: "confirm" | "edit" | "reject";
+    action: "confirm" | "edit" | "reject" | "resolve" | "reopen";
     edits?: {
       location?: string | null;
       people_count?: number | null;
@@ -481,8 +481,11 @@ export default function App() {
     }).catch(() => {});
   };
 
-  const handleRunBenchmark = async (mode: "gemini" | "fallback") => {
-    const summary = await runEvalBenchmark(mode);
+  const handleRunBenchmark = async (
+    mode: "gemini" | "fallback",
+    split: "dev" | "heldout" | "all" = "heldout"
+  ) => {
+    const summary = await runEvalBenchmark(mode, split);
     setEvalSummary(summary);
   };
 
@@ -652,6 +655,54 @@ export default function App() {
             onOpenSettings={() => setActiveSection("settings")}
             t={t}
           />
+
+          {!loading && !isGeminiActive && (
+            <div
+              role="status"
+              data-testid="fallback-mode-banner"
+              className="relative z-10 mx-4 sm:mx-7 mt-3 max-w-[1460px] xl:mx-auto rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300/90 dark:border-amber-500/40 px-4 py-2.5 text-[12.5px] text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle
+                  className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {forceFallback && geminiConnected ? (
+                    <>
+                      <strong>Gemini AI paused (Operator Fallback Active):</strong> Deterministic
+                      offline triage rules are running. Live AI extraction and Command Chat are off.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Gemini AI Offline (No API Key Active):</strong> Running deterministic
+                      offline triage rules with local gazetteer lookup and zero-hallucination
+                      auditing.
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {forceFallback && geminiConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => setForceFallback(false)}
+                    className="px-3 py-1 rounded-lg bg-amber-900 dark:bg-amber-200 text-white dark:text-amber-950 text-[12px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Re-enable Gemini AI
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection("settings")}
+                    className="px-3 py-1 rounded-lg border border-amber-400 dark:border-amber-500/50 text-amber-950 dark:text-amber-100 text-[12px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer"
+                  >
+                    Pipeline Settings
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           <main
             id="main-content"
@@ -864,6 +915,8 @@ export default function App() {
               <TrustAnalyticsView
                 evalSummary={evalSummary}
                 geminiConnected={geminiConnected}
+                promptRegistry={health?.prompt_registry}
+                activeModel={health?.active_model}
                 onRunBenchmark={handleRunBenchmark}
                 t={t}
               />
@@ -906,7 +959,8 @@ export default function App() {
                 forceFallback={forceFallback}
                 onToggleForceFallback={() => setForceFallback((v) => !v)}
                 geminiConnected={geminiConnected}
-                promptVersion={health?.prompt_version ?? "v2.0.0"}
+                activeModel={health?.active_model}
+                promptVersion={health?.prompt_version ?? "v2.1.0"}
                 onResetDemo={handleResetDemo}
                 onExportCsv={() => exportIncidentsCsv(clusters)}
                 operatorUser={operatorUser}

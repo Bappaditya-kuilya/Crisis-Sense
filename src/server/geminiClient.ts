@@ -1,6 +1,27 @@
 import { GoogleGenAI } from "@google/genai";
 
-export const GEMINI_MODEL = "gemini-4-hydrogen";
+export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
+export const DEFAULT_GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
+
+const DEPRECATED_MODEL_RE = /^(?:gemini-1\.5|gemini-2\.0|gemini-2\.5|gemini-pro$)/i;
+
+export function getGeminiModel(): string {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  if (configured && !DEPRECATED_MODEL_RE.test(configured)) {
+    return configured;
+  }
+  return DEFAULT_GEMINI_MODEL;
+}
+
+export function getGeminiFastModel(): string {
+  const configured = process.env.GEMINI_FAST_MODEL?.trim();
+  if (configured && !DEPRECATED_MODEL_RE.test(configured)) {
+    return configured;
+  }
+  return DEFAULT_GEMINI_FAST_MODEL;
+}
+
+export const GEMINI_MODEL = getGeminiModel();
 
 let cachedClient: GoogleGenAI | null = null;
 let cachedKey: string | undefined;

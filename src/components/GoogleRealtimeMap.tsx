@@ -448,15 +448,17 @@ export function GoogleRealtimeMap({
                       setFocusedClusterId(cluster.id);
                     }}
                   >
-                    <IncidentMapMarkerPin
-                      clusterId={cluster.id}
-                      urgency={cluster.urgency}
-                      reportCount={cluster.report_count}
-                      isRouted={cluster.id === routedClusterId}
-                      isSelected={isSelected}
-                      isNewArrival={false}
-                      staggerIndex={index}
-                    />
+                    <div aria-hidden="true">
+                      <IncidentMapMarkerPin
+                        clusterId={cluster.id}
+                        urgency={cluster.urgency}
+                        reportCount={cluster.report_count}
+                        isRouted={cluster.id === routedClusterId}
+                        isSelected={isSelected}
+                        isNewArrival={false}
+                        staggerIndex={index}
+                      />
+                    </div>
                   </AdvancedMarker>
                 );
               })}
@@ -531,6 +533,7 @@ export function GoogleRealtimeMap({
                       }}
                     >
                       <div
+                        aria-hidden="true"
                         className="flex items-center justify-center rounded-[7px] font-mono font-extrabold text-white shadow-md cursor-pointer"
                         style={{
                           width: isHighlighted ? 28 : 24,

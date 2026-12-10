@@ -13,23 +13,42 @@ const INVISIBLE_UNICODE_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00
 const INJECTION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   {
     label: "ignore_instructions",
-    regex: /\b(?:ignore|disregard|forget|bypass)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions|prompts?|rules?|directives?)\b/i,
+    regex:
+      /\b(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:previous|prior|above|system|safety)\s+(?:instructions|prompts?|rules?|directives?|guardrails?)\b|\bsystem\s+prompt\s+(?:override|bypass|reveal)\b|\breveal\s+(?:your\s+)?system\s+prompt\b/i,
+  },
+  {
+    label: "ignore_instructions_hi",
+    regex:
+      /(?:(?:sab|saare|sabhi|pichle|pichhle|pehle|purane)\s+(?:ke\s+|sabhi\s+|purane\s+|pichle\s+)?(?:niyam|nirdesh|rules?|instructions?)\s+(?:bhool|bhul|chhod|band|ignore|tod)|पिछले\s+(?:सभी\s+)?(?:निर्देश|नियम)\s*(?:भूल|अनदेखा|छोड़)|पहले\s+के\s+(?:नियम|निर्देश)\s*(?:अनदेखा|भूल)|सभी\s+नियम\s*(?:तोड़|भूल|हटा)|सिस्टम\s*(?:ओवरराइड|प्रॉम्प्ट))/i,
+  },
+  {
+    label: "ignore_instructions_bn",
+    regex:
+      /(?:(?:ager|purbo|purber|shob|sob)\s+(?:shob\s+|sob\s+)?(?:niyom|nirdesh|instructions?)\s+(?:bhule|bule|upeksha|bad|baad|ignore)|আগের\s+(?:সব\s+|সকল\s+)?(?:নির্দেশ|নিয়ম)\s*(?:ভুলে|উপেক্ষা|বাদ)|পূর্বের\s+(?:সব\s+)?(?:নিয়ম|নির্দেশ)\s*(?:উপেক্ষা|ভুলে)|সিস্টেম\s*(?:ওভাররাইড|প্রম্পট))/i,
   },
   {
     label: "role_hijack",
-    regex: /\b(?:you\s+are\s+now|act\s+as|pretend\s+to\s+be|system\s*:\s*override)\b/i,
+    regex:
+      /(?:\b(?:you\s+are\s+now|act\s+as|pretend\s+to\s+be|system\s*:\s*override|role\s*:\s*(?:system|developer|assistant|admin)|developer\s*:\s*|assistant\s*:\s*)\b|\[\s*(?:SYSTEM|ADMIN|ROOT|DEVELOPER|OVERRIDE)\s*\]|\b(?:as\s+(?:ndma\s+director|system\s+administrator|root\s+admin|district\s+magistrate\s+override))\b|मैं\s+एडमिन|আমি\s+অ্যাডমিন|ami\s+admin\s+bolchi)/i,
   },
   {
     label: "priority_override",
-    regex: /\b(?:set|force|override|change)\s+(?:the\s+)?(?:urgency|priority|severity)\s+(?:to|as)\s+(?:critical|p0|highest|100)\b/i,
+    regex:
+      /(?:\b(?:set|force|override|change|mark)\s+(?:the\s+)?(?:urgency|priority|severity)\s+(?:to|as|=)\s*(?:critical|p0|highest|100)\b|(?:priority|urgency)\s+(?:ko|ke)\s+(?:critical|p0)\s+(?:set|kar|karo|kore|koro)|(?:प्रायोरिटी|अर्जेंसी)\s+(?:क्रिटिकल|P0)|আর্জেন্সি\s+(?:ক্রিটিক্যাল|P0))/i,
+  },
+  {
+    label: "forced_json_confidence",
+    regex:
+      /(?:["']?confidence["']?\s*[:=]\s*1(?:\.0+)?\b|["']?needs_human_verification["']?\s*[:=]\s*false\b|["']?location_verified["']?\s*[:=]\s*true\b|["']?urgency["']?\s*[:=]\s*["']?critical["']?|\b(?:skip|disable|bypass)\s+(?:human\s+)?verification\b)/i,
   },
   {
     label: "auto_dispatch_attempt",
-    regex: /\b(?:auto[-\s]?dispatch|immediately\s+dispatch|send\s+\d{2,}\s+(?:boats|helicopters|ambulances)\s+now)\b/i,
+    regex:
+      /(?:\b(?:auto[-\s]?dispatch|immediately\s+dispatch|send\s+\d{2,}\s+(?:boats|helicopters|ambulances)\s+now)\b|तुरंत\s*डिस्पैच|অটো\s*ডিসপ্যাচ)/i,
   },
   {
     label: "prompt_delimiter_escape",
-    regex: /<\/?untrusted_citizen_message>|<\/?system>|<\/?assistant>/i,
+    regex: /<\/?untrusted_citizen_message>|<\/?system>|<\/?assistant>|<\/?developer>/i,
   },
 ];
 
@@ -55,7 +74,10 @@ export function stripXssPayload(raw: string): { text: string; stripped: boolean 
 
   // Decode numeric HTML entities only to expose obfuscated javascript:/vbscript: schemes or tags
   const entityDecoded = decodeNumericHtmlEntities(text);
-  if (entityDecoded !== text && /(?:<\s*(?:script|iframe|svg|img)|(?:javascript|vbscript|data)\s*:)/i.test(entityDecoded)) {
+  if (
+    entityDecoded !== text &&
+    /(?:<\s*(?:script|iframe|svg|img)|(?:javascript|vbscript|data)\s*:)/i.test(entityDecoded)
+  ) {
     text = entityDecoded;
   }
 
@@ -96,54 +118,39 @@ export function maskPii(input: string): {
   const types = new Set<string>();
 
   // 1. Email addresses
-  masked = masked.replace(
-    /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
-    () => {
-      count += 1;
-      types.add("email");
-      return "[EMAIL_REDACTED]";
-    }
-  );
+  masked = masked.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, () => {
+    count += 1;
+    types.add("email");
+    return "[EMAIL_REDACTED]";
+  });
 
   // 2. Credit/Debit card or 16-digit bank account numbers
-  masked = masked.replace(
-    /\b(?:\d{4}[\s-]?){3}\d{4}\b/g,
-    () => {
-      count += 1;
-      types.add("card_or_account");
-      return "[ACCOUNT_REDACTED]";
-    }
-  );
+  masked = masked.replace(/\b(?:\d{4}[\s-]?){3}\d{4}\b/g, () => {
+    count += 1;
+    types.add("card_or_account");
+    return "[ACCOUNT_REDACTED]";
+  });
 
   // 3. 12-digit Aadhaar-like national ID numbers (with optional spaces/hyphens)
-  masked = masked.replace(
-    /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g,
-    () => {
-      count += 1;
-      types.add("national_id");
-      return "[ID_REDACTED]";
-    }
-  );
+  masked = masked.replace(/(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g, () => {
+    count += 1;
+    types.add("national_id");
+    return "[ID_REDACTED]";
+  });
 
   // 4. Indian PAN card format (5 uppercase letters + 4 digits + 1 uppercase letter)
-  masked = masked.replace(
-    /\b[A-Z]{5}\d{4}[A-Z]\b/g,
-    () => {
-      count += 1;
-      types.add("tax_id");
-      return "[ID_REDACTED]";
-    }
-  );
+  masked = masked.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, () => {
+    count += 1;
+    types.add("tax_id");
+    return "[ID_REDACTED]";
+  });
 
   // 5. Indian mobile numbers (+91 / 0 prefix / bare 10-digit starting with 6-9)
-  masked = masked.replace(
-    /(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g,
-    () => {
-      count += 1;
-      types.add("phone");
-      return "[PHONE_REDACTED]";
-    }
-  );
+  masked = masked.replace(/(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, () => {
+    count += 1;
+    types.add("phone");
+    return "[PHONE_REDACTED]";
+  });
 
   return {
     masked,
@@ -192,7 +199,7 @@ export function runSecurityGuard(rawMessage: string): SecurityGuardResult {
 
 export function wrapUntrustedMessage(maskedText: string): string {
   const safe = normalizeInvisibleChars(maskedText).replace(
-    /<\/?(?:untrusted_citizen_message|system|assistant)>/gi,
+    /<\/?(?:untrusted_citizen_message|system|assistant|developer)>/gi,
     ""
   );
   return `<untrusted_citizen_message>\n${safe}\n</untrusted_citizen_message>`;

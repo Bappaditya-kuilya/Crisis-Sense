@@ -45,7 +45,11 @@ import {
 } from "./src/server/orchestrator.ts";
 import { geminiCircuitBreaker } from "./src/server/circuitBreaker.ts";
 import { createRateLimiter } from "./src/server/rateLimiter.ts";
-import { hasGeminiApiKey } from "./src/server/geminiClient.ts";
+import {
+  getGeminiFastModel,
+  getGeminiModel,
+  hasGeminiApiKey,
+} from "./src/server/geminiClient.ts";
 import { runLabelledBenchmark } from "./src/server/evaluator.ts";
 import { PROMPT_VERSION } from "./src/server/prompts/v1/extractor.ts";
 import { ACTIVE_PROMPT_RELEASE, PROMPT_REGISTRY } from "./src/server/prompts/registry.ts";
@@ -171,6 +175,8 @@ export function createApp() {
       prompt_version: ACTIVE_PROMPT_RELEASE,
       legacy_prompt_version: PROMPT_VERSION,
       prompt_registry: PROMPT_REGISTRY,
+      active_model: getGeminiModel(),
+      fast_model: getGeminiFastModel(),
       gemini_connected: geminiConnected,
       pipeline_mode: geminiConnected ? "gemini-multi-agent" : "deterministic-fallback",
       circuit_breaker: geminiCircuitBreaker.snapshot(),
@@ -744,11 +750,11 @@ export function createApp() {
     res.json({ messages });
   });
 
-  // Trust & Evaluation benchmark endpoints (auto-upgrades cached <40-case runs)
+  // Trust & Evaluation benchmark endpoints (auto-upgrades cached runs to 100+ split benchmark)
   app.get("/api/eval/latest", async (_req, res) => {
     let summary = getLatestEvalSummary<EvalBenchmarkSummary>();
-    if (!summary || !summary.confusion_matrix || summary.total_cases < 40) {
-      summary = await runLabelledBenchmark("fallback");
+    if (!summary || !summary.confusion_matrix || summary.total_cases < 50) {
+      summary = await runLabelledBenchmark("fallback", "heldout");
       saveEvalSummary(JSON.stringify(summary));
     }
     res.json(summary);
@@ -756,7 +762,10 @@ export function createApp() {
 
   app.post("/api/eval/run", evalRateLimiter, async (req, res) => {
     const requestedMode = req.body?.mode === "gemini" && hasGeminiApiKey() ? "gemini" : "fallback";
-    const summary = await runLabelledBenchmark(requestedMode);
+    const splitRaw = req.body?.split;
+    const split =
+      splitRaw === "dev" || splitRaw === "heldout" || splitRaw === "all" ? splitRaw : "heldout";
+    const summary = await runLabelledBenchmark(requestedMode, split);
     saveEvalSummary(JSON.stringify(summary));
     res.json(summary);
   });

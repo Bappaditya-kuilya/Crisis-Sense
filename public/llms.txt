@@ -1,24 +1,20 @@
-# CrisisSense — AI Emergency Alert Triage & Disaster Response Command Center
+# CrisisSense — Coastal Disaster Triage & Decision-Support Command Center
 
 > Decision-support prototype (not an official emergency dispatch service) for coastal cyclone and urban flood response in Purba Medinipur, West Bengal. Strictly human-in-the-loop: zero hallucinated locations and zero automated dispatch.
 
-## Verified Engineering Metrics (Reproducible via `npm run check` & `npm run eval -- --offline`)
-- **Automated Test Suite:** `76 / 76` passing across `21` test modules (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`1.95s`).
-- **42-Case Multilingual Evaluation Benchmark (Deterministic Floor):** `100.0%` Strict Urgency Accuracy (`17/17` Critical, `6/6` High, `7/7` Medium, `12/12` Low), `100.0%` Critical Recall, `100.0%` Location Extraction F1, `100.0%` Unknown-Stays-Unknown Compliance, `0.0%` Leaked Hallucination Rate, `100.0%` Duplicate Safety, `100.0%` Prompt-Injection Detection, and `100.0%` Prank Detection across English (21), Hindi (9), Bengali (6), and Code-Mixed (6).
+## Measured Evaluation & Verification Metrics
+- **Automated Test Suite:** `93 / 93` passing across `26` test files (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`npm run build`).
+- **Held-Out Evaluation (`data/eval-heldout.json`, `n = 54` unseen cases):**
+  - Live Gemini (`gemini-3.5-flash-lite`, 47 live + 7 rate-limit fallback): `90.7%` urgency accuracy (`49/54`), `90.0%` Critical recall, `94.7%` Critical precision, `100.0%` Location F1, `100.0%` Unknown-Stays-Unknown compliance, `0 / 97 claims (0.0%)` post-audit hallucinations.
+  - Offline Deterministic Fallback (`54/54` offline): `85.2%` urgency accuracy (`46/54`), `100.0%` Critical recall, `87.0%` Critical precision, `100.0%` Location F1, `0 / 98 claims (0.0%)` post-audit hallucinations.
+  - Combined 104-case corpus (`data/eval-dev.json` + `data/eval-heldout.json`, offline): `92.3%` urgency accuracy, `100.0%` Critical recall, `93.0%` Critical precision, `0 / 190 claims (0.0%)` post-audit hallucinations.
+- **Adversarial & Accessibility Verification:**
+  - Dedup stress test: `0 / 3,000` unsafe merges (`tests/deduperStress.test.ts`).
+  - Multilingual prompt-injection corpus: `24 / 24` blocked and capped at `Low` (`tests/multilingualInjection.test.ts`).
+  - WCAG 2.1 Level A/AA (`axe-core`): `0` violations on `/` and `/?mode=sos` (`npm run test:a11y`).
 
-## Core Capabilities
-- **7-Stage Zero-Hallucination Triage Pipeline** (`src/server/orchestrator.ts`, Prompt Registry `v2.0.0`): SecurityGuard (PII/PAN masking, Unicode + 4-pass XSS & prompt-injection defense), VisionHazardInspector (no location guessing from photos), Extractor (strict Zod JSON + verbatim `location_evidence`), Prioritizer (P0–P3), Auditor, Location-Gated Deduper, and Suggestion-Only Planner.
-- **Multi-Turn Streaming Gemini Command Chat** (`src/components/CommandChatView.tsx`, `src/server/commandChat.ts`, `POST /api/chat/stream`): Persistent multi-turn thread across 3 specialist roles (Command Triage Advisor, Multilingual Advisory Drafter, Rapid Field & First-Aid Guide) grounded in live SQLite incidents, shelter capacity, and coastal weather, switching between `gemini-4-hydrogen` (general) and `gemini-3.1-flash-lite` (fast).
-- **Simulated Twilio / Offline SMS Gateway** (`src/components/SmsGatewaySimulator.tsx`, `src/utils/smsGateway.ts`, `POST /api/webhooks/twilio-sms`): Accepts JSON and `application/x-www-form-urlencoded`, parses compact keypad codes (`SOS HALDIA P:6 INJ:Y NEED:BOAT`) and EN/HI/BN natural texts, calculates GSM-7/UCS-2 segments, supports `localStorage` offline handset outbox queueing/flush, masks sender phone numbers, and returns XML-escaped TwiML receipts.
-- **Real-Time Google Maps Platform Map + Gemini Maps Grounding + OSM Offline Fallback** (`GoogleRealtimeMap.tsx`, `VerifiedMap.tsx`, `POST /api/maps/grounding`): Live `TrafficLayer`, Roadmap/Satellite/Terrain toggle, verified-only `AdvancedMarker` pins (unlocated clusters strictly withheld), `gemini-4-hydrogen` Google Maps Grounding with `https:` domain allowlist, and 1-click offline Leaflet OSM toggle.
-- **24-Hour Urgency Analytics, Voice FFT Waveform & Multilingual A11y**: Interactive Recharts P0–P3 stacked-area / hourly-bar breakdown (`UrgencyVolumeChart.tsx`), 60-bar Web Audio FFT voice visualizer, Citizen SOS portal (`?mode=sos`), and EN / HI / BN localization with WCAG focus traps.
-
-## Security & Hardening Summary
-- Server-only `GEMINI_API_KEY` (`@google/genai v3.8.0`), split prod/dev CSP (no `'unsafe-eval'` in prod), socket-IP LRU rate limiters (`120/min` triage & SMS, `30/min` chat & Maps Grounding, `60/min` mutations, `20/min` eval, `5/min` reset), 100-client SSE cap (`503`), CSV formula-injection neutralization, XML-escaped TwiML, defensive SQLite `safeJsonParse`, and global JSON error handling with zero stack-trace leaks (`tests/securityHardening.test.ts`).
-
-## Key Inspection Endpoints
-- `GET /` — Control Room Dashboard & AI Command Chat
-- `GET /?mode=sos` — Public Citizen SOS Portal & Simulated Twilio SMS Gateway
-- `GET /api/health` — Live AI pipeline mode, Prompt Registry (`v2.0.0`), circuit breaker & cache status
-- `GET /api/chat/personas` — Configured Gemini Command Chat specialist roles and model defaults
-- `GET /robots.txt` — Search & AI evaluator crawl policy
+## Core Architecture & Docs
+- **7-Stage Zero-Hallucination Triage Pipeline** (`src/server/orchestrator.ts`, Prompt Registry `v2.1.0` with active + deprecated versions): `SecurityGuard@v2.1.0` -> `Vision@v2.0.0` -> `Extractor@v2.0.0` -> `Prioritizer@v2.0.0` -> `Auditor@v2.1.0` (verbatim substring proof, local gazetteer-only coordinates with edit-distance-1 typo matching, numeric headcount grounding) -> `Deduper@v2.0.0` -> `Planner@v2.0.0` (`suggestion_only: true`).
+- **Offline SMS Gateway & Citizen SOS Portal (`/?mode=sos`)**: Simulated Twilio webhook (`POST /api/webhooks/twilio-sms`) with compact keypad syntax, GSM-7/UCS-2 segment counting, `localStorage` offline outbox queue/flush, masked sender numbers, and XML-escaped TwiML receipts.
+- **Operator Audit & Extras Separation**: Incident drawer records structured `before -> after` field diffs and supports `Confirm`, `Edit`, `Reject`, `Resolve`, and `Reopen`. Honest fallback banner displays whenever Gemini AI is offline or paused. Secondary tools (AI Command Chat, Resources, Advisories, Settings, Voice FFT, Field Photo) are grouped cleanly under Extras.
+- **Detailed Documentation**: `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/EVALUATION.md`, `docs/DEPLOYMENT.md`, `SECURITY.md`, `LICENSE`.

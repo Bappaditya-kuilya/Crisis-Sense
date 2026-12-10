@@ -80,6 +80,7 @@ export function getDb(): Database.Database {
       cluster_id TEXT NOT NULL,
       action_type TEXT NOT NULL,
       note TEXT NOT NULL,
+      diff_json TEXT,
       created_at TEXT NOT NULL,
       FOREIGN KEY (cluster_id) REFERENCES incident_clusters(id) ON DELETE CASCADE
     );
@@ -138,6 +139,13 @@ export function getDb(): Database.Database {
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Safe migration for pre-existing databases lacking diff_json on operator_actions
+  try {
+    db.exec("ALTER TABLE operator_actions ADD COLUMN diff_json TEXT");
+  } catch {
+    // Column already exists
+  }
 
   dbInstance = db;
   seedInitialIncidentsIfEmpty(db);

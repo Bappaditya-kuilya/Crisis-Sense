@@ -28,7 +28,7 @@ async function startTestServer() {
 test("Command Chat: personas configure distinct roles, system instructions, and approved Gemini models", () => {
   assert.equal(CHAT_PERSONAS.command_advisor.defaultModel, "gemini-4-hydrogen");
   assert.equal(CHAT_PERSONAS.advisory_drafter.defaultModel, "gemini-4-hydrogen");
-  assert.equal(CHAT_PERSONAS.rapid_field_guide.defaultModel, "gemini-3.1-flash-lite");
+  assert.equal(CHAT_PERSONAS.rapid_field_guide.defaultModel, "gemini-3.5-flash-lite");
 
   const sys = buildSystemInstruction("command_advisor", "LIVE SNAPSHOT: 2 Critical");
   assert.match(sys, /SUGGESTION-ONLY/i);

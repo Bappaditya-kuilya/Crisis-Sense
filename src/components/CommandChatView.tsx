@@ -74,7 +74,7 @@ const PERSONA_LIST: PersonaUiMeta[] = [
     title: "Rapid Field & First-Aid Guide",
     shortLabel: "Rapid Field Guide",
     subtitle: "Ultra-fast life-safety precautions and offline SMS syntax (Flash-Lite).",
-    defaultModel: "gemini-3.1-flash-lite",
+    defaultModel: "gemini-3.5-flash-lite",
     icon: Zap,
     starters: [
       "Give 5 immediate safety steps if floodwater enters the ground floor at night.",
@@ -452,7 +452,7 @@ export function CommandChatView({
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                   }`}
                 >
-                  {item.defaultModel === "gemini-3.1-flash-lite" ? "Flash-Lite" : "Hydrogen"}
+                  {item.defaultModel === "gemini-4-hydrogen" ? "Hydrogen" : "Flash-Lite"}
                 </span>
               </div>
               <p
@@ -508,10 +508,10 @@ export function CommandChatView({
               <button
                 type="button"
                 data-testid="chat-model-flash-lite"
-                onClick={() => setSelectedModel("gemini-3.1-flash-lite")}
+                onClick={() => setSelectedModel("gemini-3.5-flash-lite")}
                 disabled={streaming}
                 className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  selectedModel === "gemini-3.1-flash-lite"
+                  selectedModel === "gemini-3.5-flash-lite"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                 }`}

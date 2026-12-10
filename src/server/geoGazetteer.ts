@@ -114,15 +114,150 @@ export const KNOWN_LOCATIONS: KnownLocation[] = [
   },
 ];
 
+/**
+ * Computes exact Levenshtein edit distance between two lowercase ASCII strings.
+ */
+export function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  if (Math.abs(a.length - b.length) > 1) {
+    // Fast-path when we only care about distance > 1 for gazetteer matching,
+    // still compute exact distance for general callers.
+  }
+
+  const prev = new Array<number>(b.length + 1);
+  const curr = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+// Single-word gazetteer aliases (length >= 5) eligible for edit-distance-1 typo matching.
+// Short aliases (like "egra" len 4) stay exact-only to avoid false-positive collisions.
+const SINGLE_WORD_FUZZY_ALIASES: Array<{ alias: string; loc: KnownLocation }> = [];
+for (const loc of KNOWN_LOCATIONS) {
+  for (const alias of loc.aliases) {
+    if (!alias.includes(" ") && alias.length >= 5) {
+      SINGLE_WORD_FUZZY_ALIASES.push({ alias: alias.toLowerCase(), loc });
+    }
+  }
+}
+
+const COMMON_NON_PLACE_WORDS = new Set([
+  "water",
+  "flood",
+  "house",
+  "people",
+  "urgent",
+  "please",
+  "rescue",
+  "ground",
+  "floor",
+  "school",
+  "bridge",
+  "market",
+  "station",
+  "hospital",
+  "ambulance",
+  "family",
+  "families",
+  "child",
+  "children",
+  "elderly",
+  "trapped",
+  "stranded",
+  "bleeding",
+  "injured",
+  "power",
+  "night",
+  "storm",
+  "beach",
+  "village",
+  "road",
+  "paani",
+  "chhat",
+  "bacche",
+  "jaldi",
+  "madad",
+  "bhejo",
+  "nouka",
+  "pathao",
+]);
+
+/**
+ * Finds the first verbatim token in raw citizen text that matches a known gazetteer
+ * place within Levenshtein edit distance <= 1 (for aliases >= 5 chars).
+ * Unknown villages strictly return null.
+ */
+export function findTypoTolerantGazetteerMatch(text: string): {
+  matchedToken: string;
+  startIndex: number;
+  location: KnownLocation;
+  matchType: "exact" | "typo_ed1";
+} | null {
+  const tokenRegex = /[A-Za-z]{4,}/g;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRegex.exec(text)) !== null) {
+    const rawToken = match[0];
+    const tokenLower = rawToken.toLowerCase();
+    if (COMMON_NON_PLACE_WORDS.has(tokenLower)) continue;
+
+    // Exact match first
+    for (const entry of SINGLE_WORD_FUZZY_ALIASES) {
+      if (tokenLower === entry.alias) {
+        return {
+          matchedToken: rawToken,
+          startIndex: match.index,
+          location: entry.loc,
+          matchType: "exact",
+        };
+      }
+    }
+
+    // Edit-distance-1 typo match (only for tokens length >= 5 to prevent false positives)
+    if (tokenLower.length >= 5) {
+      for (const entry of SINGLE_WORD_FUZZY_ALIASES) {
+        if (Math.abs(tokenLower.length - entry.alias.length) > 1) continue;
+        if (levenshteinDistance(tokenLower, entry.alias) === 1) {
+          return {
+            matchedToken: rawToken,
+            startIndex: match.index,
+            location: entry.loc,
+            matchType: "typo_ed1",
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Local Gazetteer-Only Coordinate Resolver (coordinates NEVER come from LLM output).
+ * 1. Exact/substring match against KNOWN_LOCATIONS name & aliases.
+ * 2. Typo-tolerant match (Levenshtein edit distance === 1) for aliases length >= 5.
+ * 3. Unknown villages / unrecognized locations strictly return null (lat: null, lng: null).
+ */
 export function resolveKnownCoordinates(location: string | null): {
   lat: number;
   lng: number;
   canonical: string;
+  match_type: "exact" | "typo_ed1";
 } | null {
   if (!location) return null;
   const normalized = location.toLowerCase().trim();
   if (!normalized) return null;
 
+  // Pass 1: exact / substring match
   for (const loc of KNOWN_LOCATIONS) {
     if (
       normalized.includes(loc.name.toLowerCase()) ||
@@ -132,8 +267,21 @@ export function resolveKnownCoordinates(location: string | null): {
         lat: loc.lat,
         lng: loc.lng,
         canonical: loc.name,
+        match_type: "exact",
       };
     }
   }
+
+  // Pass 2: typo-tolerant match (edit distance === 1 on single-word aliases >= 5 chars)
+  const fuzzy = findTypoTolerantGazetteerMatch(location);
+  if (fuzzy) {
+    return {
+      lat: fuzzy.location.lat,
+      lng: fuzzy.location.lng,
+      canonical: fuzzy.location.name,
+      match_type: fuzzy.matchType,
+    };
+  }
+
   return null;
 }

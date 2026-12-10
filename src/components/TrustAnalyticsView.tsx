@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CheckCircle2, Play, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, History, Play, ShieldCheck, XCircle } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -10,12 +10,18 @@ import {
   YAxis,
 } from "recharts";
 import type { EvalBenchmarkSummary, Urgency } from "../types/incident";
+import type { HealthResponse } from "../lib/api";
 import type { UiDictionary } from "../i18n/translations";
 
 interface TrustAnalyticsViewProps {
   evalSummary: EvalBenchmarkSummary | null;
   geminiConnected: boolean;
-  onRunBenchmark: (mode: "gemini" | "fallback") => Promise<void>;
+  promptRegistry?: HealthResponse["prompt_registry"];
+  activeModel?: string;
+  onRunBenchmark: (
+    mode: "gemini" | "fallback",
+    split?: "dev" | "heldout" | "all"
+  ) => Promise<void>;
   t: UiDictionary;
 }
 
@@ -24,21 +30,27 @@ const URGENCY_ORDER: Urgency[] = ["Critical", "High", "Medium", "Low"];
 export function TrustAnalyticsView({
   evalSummary,
   geminiConnected,
+  promptRegistry,
+  activeModel,
   onRunBenchmark,
   t,
 }: TrustAnalyticsViewProps) {
   const [running, setRunning] = useState(false);
+  const [split, setSplit] = useState<"heldout" | "dev" | "all">("heldout");
 
   const handleRun = async (mode: "gemini" | "fallback") => {
     setRunning(true);
     try {
-      await onRunBenchmark(mode);
+      await onRunBenchmark(mode, split);
     } finally {
       setRunning(false);
     }
   };
 
-  const totalCases = evalSummary?.total_cases ?? 42;
+  const totalCases = evalSummary?.total_cases ?? 54;
+  const activeSplitLabel = evalSummary?.split ?? split;
+  const claimsChecked = evalSummary?.claims_checked ?? 0;
+  const postAuditHallucinations = evalSummary?.post_audit_hallucinations ?? 0;
 
   const metrics = [
     {
@@ -60,9 +72,12 @@ export function TrustAnalyticsView({
       accent: "text-blue-700 dark:text-blue-400",
     },
     {
-      label: "Hallucination Rate",
+      label: "Post-Audit Hallucinations",
       value: `${(evalSummary?.hallucination_rate_pct ?? 0).toFixed(1)}%`,
-      sub: "Target: 0.0% (Auditor gated)",
+      sub:
+        claimsChecked > 0
+          ? `${postAuditHallucinations} / ${claimsChecked} claims checked`
+          : "0 leaked claims (Auditor gated)",
       accent:
         (evalSummary?.hallucination_rate_pct ?? 0) === 0
           ? "text-emerald-700 dark:text-emerald-400"
@@ -96,7 +111,34 @@ export function TrustAnalyticsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Evaluation dataset split"
+            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-[12px]"
+          >
+            {(
+              [
+                { id: "heldout", label: "Held-Out (54)" },
+                { id: "dev", label: "Dev (50)" },
+                { id: "all", label: "All (104)" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSplit(opt.id)}
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${
+                  split === opt.id
+                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             disabled={running}
@@ -104,7 +146,7 @@ export function TrustAnalyticsView({
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 text-[13px] font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{running ? t.runningBenchmark : `Run ${totalCases}-Case Benchmark`}</span>
+            <span>{running ? t.runningBenchmark : "Run Offline Eval"}</span>
           </button>
           {geminiConnected && (
             <button
@@ -251,7 +293,11 @@ export function TrustAnalyticsView({
             <p className="text-[12px] text-slate-500 dark:text-slate-400">
               Last executed:{" "}
               {evalSummary
-                ? `${new Date(evalSummary.run_at).toLocaleTimeString()} · Mode: ${evalSummary.mode}`
+                ? `${new Date(evalSummary.run_at).toLocaleTimeString()} · Split: ${activeSplitLabel} · Mode: ${evalSummary.mode}${
+                    evalSummary.live_ai_cases !== undefined
+                      ? ` (${evalSummary.live_ai_cases} live / ${evalSummary.fallback_cases ?? 0} fallback)`
+                      : ""
+                  }`
                 : "Pending"}
             </p>
           </div>
@@ -361,6 +407,88 @@ export function TrustAnalyticsView({
           </table>
         </div>
       </div>
+
+      {/* Versioned Prompt Registry (Active & Deprecated Versions) */}
+      {promptRegistry && (
+        <section
+          aria-label="Versioned Prompt Registry"
+          data-testid="prompt-registry-panel"
+          className="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden"
+        >
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-slate-600 dark:text-slate-400" aria-hidden="true" />
+              <div>
+                <h2 className="font-display text-[15.5px] font-bold text-slate-900 dark:text-slate-100">
+                  Prompt Registry ({promptRegistry.active_release}) — Active &amp; Deprecated Versions
+                </h2>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                  Default Model: <span className="font-mono">{activeModel ?? "gemini-4-hydrogen"}</span> · Every
+                  pipeline step stamps <span className="font-mono">agent@version</span> into the audit log.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {promptRegistry.modules.map((mod) => (
+              <div key={mod.agent} className="p-4 sm:px-5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                      {mod.agent}@{mod.active_version}
+                    </span>
+                    <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/30 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                      Active
+                    </span>
+                    {mod.deprecated_versions &&
+                      mod.deprecated_versions.map((dep) => (
+                        <span
+                          key={dep.version}
+                          title={`${dep.deprecated_at}: ${dep.reason}`}
+                          className="rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 line-through"
+                        >
+                          {dep.version} (deprecated)
+                        </span>
+                      ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    {mod.module_path}
+                  </span>
+                </div>
+
+                <p className="text-[12.5px] text-slate-700 dark:text-slate-300">{mod.purpose}</p>
+
+                {mod.deprecated_versions && mod.deprecated_versions.length > 0 && (
+                  <div className="rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 px-3 py-2 text-[11.5px] text-slate-600 dark:text-slate-400 space-y-1">
+                    {mod.deprecated_versions.map((dep) => (
+                      <div key={dep.version}>
+                        <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                          {dep.version}
+                        </span>{" "}
+                        <span className="text-slate-500">({dep.deprecated_at}):</span> {dep.reason}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {mod.changelog && mod.changelog.length > 0 && (
+                  <ul className="text-[11.5px] text-slate-600 dark:text-slate-400 space-y-0.5 pl-3 list-disc">
+                    {mod.changelog.slice(0, 2).map((entry) => (
+                      <li key={entry.version}>
+                        <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                          {entry.version}:
+                        </span>{" "}
+                        {entry.summary}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

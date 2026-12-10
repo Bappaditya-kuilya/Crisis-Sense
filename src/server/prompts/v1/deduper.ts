@@ -141,20 +141,34 @@ export function evaluateDuplicateMerge(
     const existingCanonical = resolveKnownCoordinates(existing.location)?.canonical ?? null;
     const existingHazard = hazardCategory(existing.headline, existing.resources_needed);
 
+    // Never merge distinct specific hazards (e.g. electrical wire vs floodwater)
+    if (
+      incomingHazard !== "general" &&
+      existingHazard !== "general" &&
+      incomingHazard !== existingHazard
+    ) {
+      continue;
+    }
+
     const tokenSim = jaccardSimilarity(incomingTokens, existingTokens);
     const sameCanonical =
       Boolean(incomingCanonical && existingCanonical && incomingCanonical === existingCanonical);
 
+    // Prevent coarse-gazetteer cross-town merges (e.g. Egra vs Ramnagar) when verbatim tokens share 0 overlap
+    if (tokenSim === 0) {
+      continue;
+    }
+
     // Require strong location match + compatible hazard
     let locScore = tokenSim;
-    if (sameCanonical) {
+    if (sameCanonical && tokenSim >= 0.25) {
       locScore = Math.max(locScore, 0.85);
     }
 
     const hazardBoost = incomingHazard === existingHazard ? 0.15 : 0;
     const combinedSim = Math.min(1, locScore * 0.85 + hazardBoost);
 
-    if ((sameCanonical && incomingHazard === existingHazard) || combinedSim >= 0.78) {
+    if ((sameCanonical && tokenSim >= 0.25 && incomingHazard === existingHazard) || combinedSim >= 0.78) {
       if (combinedSim > bestMatch.similarity) {
         bestMatch = {
           should_merge: true,

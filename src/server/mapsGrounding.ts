@@ -1,4 +1,4 @@
-import { GEMINI_MODEL, getGeminiClient, hasGeminiApiKey } from "./geminiClient.ts";
+import { getGeminiClient, getGeminiModel, hasGeminiApiKey } from "./geminiClient.ts";
 import { geminiCircuitBreaker } from "./circuitBreaker.ts";
 import { runSecurityGuard, wrapUntrustedMessage } from "./security.ts";
 import { sanitizeExternalMapsUrl } from "../utils/safeUrl.ts";
@@ -108,6 +108,7 @@ export async function runGoogleMapsGrounding(params: {
   focus: "hospitals" | "shelters" | "evacuation_routes" | "custom";
   location_label?: string;
 }): Promise<MapsGroundingResponse> {
+  const activeModel = getGeminiModel();
   const security = runSecurityGuard(params.query);
   const safeLabel = params.location_label
     ? runSecurityGuard(params.location_label).sanitized_text.slice(0, 120)
@@ -123,7 +124,7 @@ export async function runGoogleMapsGrounding(params: {
   if (!hasGeminiApiKey()) {
     return {
       grounded: false,
-      model: GEMINI_MODEL,
+      model: activeModel,
       answer_text:
         "Live Google Maps Grounding requires an active server-side Gemini API key. Verified local relief facilities remain plotted on the map.",
       places: [],
@@ -136,7 +137,7 @@ export async function runGoogleMapsGrounding(params: {
   if (!geminiCircuitBreaker.canRequest()) {
     return {
       grounded: false,
-      model: GEMINI_MODEL,
+      model: activeModel,
       answer_text:
         "Live Google Maps Grounding is temporarily cooling down after upstream errors. Please retry shortly or use the verified local relief overlay.",
       places: [],
@@ -151,7 +152,7 @@ export async function runGoogleMapsGrounding(params: {
     if (!ai) {
       return {
         grounded: false,
-        model: GEMINI_MODEL,
+        model: activeModel,
         answer_text:
           "Live Google Maps Grounding requires an active server-side Gemini API key. Verified local relief facilities remain plotted on the map.",
         places: [],
@@ -168,11 +169,11 @@ export async function runGoogleMapsGrounding(params: {
     });
 
     // IMPORTANT per Gemini Maps Grounding rules:
-    // - Use gemini-4-hydrogen with tools: [{ googleMaps: {} }]
+    // - Use activeModel (default gemini-4-hydrogen) with tools: [{ googleMaps: {} }]
     // - Pass toolConfig.retrievalConfig.latLng
     // - NEVER pass responseMimeType or responseSchema with googleMaps tool
     const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model: activeModel,
       contents: prompt,
       config: {
         tools: [{ googleMaps: {} }],
@@ -184,7 +185,6 @@ export async function runGoogleMapsGrounding(params: {
             },
           },
         },
-        temperature: 0.2,
       },
     });
 
@@ -200,7 +200,7 @@ export async function runGoogleMapsGrounding(params: {
 
     const result: MapsGroundingResponse = {
       grounded: places.length > 0 || answerText.length > 0,
-      model: GEMINI_MODEL,
+      model: activeModel,
       answer_text:
         answerText ||
         (places.length > 0
@@ -224,7 +224,7 @@ export async function runGoogleMapsGrounding(params: {
     geminiCircuitBreaker.recordFailure(Date.now(), isRateLimit);
     return {
       grounded: false,
-      model: GEMINI_MODEL,
+      model: activeModel,
       answer_text: isRateLimit
         ? "Live Google Maps Grounding reached its temporary API quota (HTTP 429). Please retry in ~60 seconds; verified local hospitals and flood shelters remain available on the map."
         : "Live Google Maps Grounding could not reach Google Maps right now. Verified local hospitals and flood shelters remain available on the map.",

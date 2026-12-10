@@ -268,7 +268,7 @@ export function CitizenSosPortal({
             </div>
             <div>
               <div className="font-display text-[17px] font-extrabold leading-tight">
-                CrisisSense <span className="text-[#E54D3D]">{t.citizenSosPortal}</span>
+                CrisisSense <span className="text-[#C62828] dark:text-rose-400">{t.citizenSosPortal}</span>
               </div>
               <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
                 Purba Medinipur &amp; Coastal West Bengal Public Assistance
@@ -628,7 +628,7 @@ export function CitizenSosPortal({
                 type="submit"
                 disabled={submitting}
                 data-testid="submit-citizen-sos-btn"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#E54D3D] hover:bg-[#CF3C2D] text-white font-display text-[14.5px] font-bold transition-colors disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#C62828] hover:bg-[#B71C1C] text-white font-display text-[14.5px] font-bold transition-colors disabled:opacity-50"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
                 <span>{submitting ? "Sending SOS to Control Room..." : "Send SOS Alert Now"}</span>
