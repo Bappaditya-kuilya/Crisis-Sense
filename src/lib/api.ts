@@ -1,6 +1,12 @@
+import { z } from "zod";
+import { CommandChatModelSchema, CommandChatRoleSchema } from "../types/incident";
 import type {
   AdvisorySeverity,
   CoastalWeatherSnapshot,
+  CommandChatModel,
+  CommandChatResponse,
+  CommandChatRole,
+  CommandChatTurn,
   EvalBenchmarkSummary,
   IncidentCluster,
   LiveReliefResource,
@@ -58,10 +64,117 @@ export interface HealthResponse {
   };
 }
 
+const JSON_HEADERS: Record<string, string> = { "Content-Type": "application/json" };
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** Shared status/error handling for every JSON API call. */
+async function assertResponseOk(res: Response, fallbackMessage: string): Promise<void> {
+  if (res.ok) return;
+  const body: unknown = await res.json().catch(() => null);
+  const message =
+    typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof body.error === "string" &&
+    body.error.trim()
+      ? body.error
+      : fallbackMessage;
+  throw new ApiError(message, res.status);
+}
+
+interface RequestOptions {
+  init?: RequestInit;
+  fallbackMessage?: string;
+  /** Optional runtime shape check for untrusted server payloads. */
+  schema?: z.ZodType;
+}
+
+async function request<T>(url: string, options: RequestOptions = {}): Promise<T> {
+  const { init, fallbackMessage = "Request failed", schema } = options;
+  const res = await fetch(url, init);
+  await assertResponseOk(res, fallbackMessage);
+  const json: unknown = await res.json();
+  return (schema ? schema.parse(json) : json) as T;
+}
+
+// Lightweight envelope checks: verify the fields the UI depends on, allow extras.
+const HealthShape = z.object({ status: z.string(), gemini_connected: z.boolean() }).passthrough();
+const IncidentsShape = z
+  .object({
+    clusters: z.array(z.object({ id: z.string(), urgency: z.string() }).passthrough()),
+    counts: z.object({ total: z.number() }).passthrough(),
+  })
+  .passthrough();
+const VerifiedIncidentShape = z
+  .object({
+    cluster: z.object({ id: z.string() }).passthrough(),
+    stats: z.object({ total: z.number() }).passthrough(),
+  })
+  .passthrough();
+const AdvisoryListShape = z.object({
+  advisories: z.array(z.object({ id: z.string() }).passthrough()),
+});
+const AdvisoryWriteShape = z
+  .object({
+    advisory: z.object({ id: z.string() }).passthrough(),
+    advisories: z.array(z.object({ id: z.string() }).passthrough()),
+  })
+  .passthrough();
+const ResourceListShape = z.object({
+  resources: z.array(z.object({ id: z.string() }).passthrough()),
+});
+const ResourceWriteShape = z
+  .object({
+    resource: z.object({ id: z.string() }).passthrough(),
+    resources: z.array(z.object({ id: z.string() }).passthrough()),
+  })
+  .passthrough();
+const UnitListShape = z.object({
+  units: z.array(z.object({ id: z.string() }).passthrough()),
+});
+const UnitWriteShape = z
+  .object({
+    unit: z.object({ id: z.string() }).passthrough(),
+    units: z.array(z.object({ id: z.string() }).passthrough()),
+  })
+  .passthrough();
+const SimMessagesShape = z.object({
+  messages: z.array(z.object({ text: z.string() }).passthrough()),
+});
+const StreamEventShape = z
+  .object({
+    text: z.string().optional(),
+    error: z.string().optional(),
+  })
+  .passthrough();
+const StreamDoneShape = z.object({
+  reply: z.string(),
+  model: CommandChatModelSchema,
+  persona: CommandChatRoleSchema,
+  pii_masked_count: z.number(),
+  context_summary: z.object({
+    active_incidents: z.number(),
+    critical_count: z.number(),
+    needs_verification: z.number(),
+    open_shelters: z.number(),
+  }),
+  responded_at: z.string(),
+});
+
 export async function fetchHealth(): Promise<HealthResponse> {
-  const res = await fetch("/api/health");
-  if (!res.ok) throw new Error("Failed to fetch health status");
-  return res.json();
+  return request<HealthResponse>("/api/health", {
+    fallbackMessage: "Failed to fetch health status",
+    schema: HealthShape,
+  });
 }
 
 export async function fetchIncidents(includeRejected = false): Promise<{
@@ -69,9 +182,10 @@ export async function fetchIncidents(includeRejected = false): Promise<{
   counts: QueueStats;
 }> {
   const qs = includeRejected ? "?include_rejected=true" : "";
-  const res = await fetch(`/api/incidents${qs}`);
-  if (!res.ok) throw new Error("Failed to load incidents");
-  return res.json();
+  return request(`/api/incidents${qs}`, {
+    fallbackMessage: "Failed to load incidents",
+    schema: IncidentsShape,
+  });
 }
 
 export async function submitTriageMessages(params: {
@@ -96,16 +210,14 @@ export async function submitTriageMessages(params: {
   stats: QueueStats;
   intake_rate?: IntakeRateSummary;
 }> {
-  const res = await fetch("/api/triage", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+  return request("/api/triage", {
+    init: {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify(params),
+    },
+    fallbackMessage: "Triage request failed",
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Triage request failed" }));
-    throw new Error(err.error || "Triage request failed");
-  }
-  return res.json();
 }
 
 export async function verifyIncidentApi(params: {
@@ -120,17 +232,15 @@ export async function verifyIncidentApi(params: {
   };
   note?: string;
 }): Promise<{ cluster: IncidentCluster; stats: QueueStats }> {
-  const res = await fetch(`/api/incidents/${encodeURIComponent(params.id)}/verify`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      action: params.action,
-      edits: params.edits,
-      note: params.note,
-    }),
+  return request(`/api/incidents/${encodeURIComponent(params.id)}/verify`, {
+    init: {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ action: params.action, edits: params.edits, note: params.note }),
+    },
+    fallbackMessage: "Verification update failed",
+    schema: VerifiedIncidentShape,
   });
-  if (!res.ok) throw new Error("Verification update failed");
-  return res.json();
 }
 
 export async function approvePlanApi(params: {
@@ -138,16 +248,15 @@ export async function approvePlanApi(params: {
   approved: boolean;
   operator_note?: string;
 }): Promise<{ cluster: IncidentCluster; stats: QueueStats }> {
-  const res = await fetch(`/api/incidents/${encodeURIComponent(params.id)}/approve-plan`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      approved: params.approved,
-      operator_note: params.operator_note,
-    }),
+  return request(`/api/incidents/${encodeURIComponent(params.id)}/approve-plan`, {
+    init: {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ approved: params.approved, operator_note: params.operator_note }),
+    },
+    fallbackMessage: "Plan approval failed",
+    schema: VerifiedIncidentShape,
   });
-  if (!res.ok) throw new Error("Plan approval failed");
-  return res.json();
 }
 
 export async function resetSeedIncidents(): Promise<{
@@ -155,21 +264,23 @@ export async function resetSeedIncidents(): Promise<{
   stats: QueueStats;
   intake_rate?: IntakeRateSummary;
 }> {
-  const res = await fetch("/api/incidents/reset", { method: "POST" });
-  if (!res.ok) throw new Error("Failed to reset incidents");
-  return res.json();
+  return request("/api/incidents/reset", {
+    init: { method: "POST" },
+    fallbackMessage: "Failed to reset incidents",
+    schema: IncidentsShape,
+  });
 }
 
 export async function fetchIntakeRate24h(): Promise<IntakeRateSummary> {
-  const res = await fetch("/api/metrics/intake-rate");
-  if (!res.ok) throw new Error("Failed to fetch 24h intake rate");
-  return res.json();
+  return request("/api/metrics/intake-rate", {
+    fallbackMessage: "Failed to fetch 24h intake rate",
+  });
 }
 
 export async function fetchCommandSitRep(): Promise<SitRepSummary> {
-  const res = await fetch("/api/sitrep");
-  if (!res.ok) throw new Error("Failed to generate Situation Report");
-  return res.json();
+  return request("/api/sitrep", {
+    fallbackMessage: "Failed to generate Situation Report",
+  });
 }
 
 export function downloadSitRepMarkdown(sitrep: SitRepSummary): void {
@@ -185,41 +296,40 @@ export function downloadSitRepMarkdown(sitrep: SitRepSummary): void {
 }
 
 export async function fetchSimulateNightMessages(): Promise<SimulateNightMessage[]> {
-  const res = await fetch("/api/simulate/night");
-  if (!res.ok) throw new Error("Failed to fetch simulation messages");
-  const data = await res.json();
+  const data = await request<{ messages: SimulateNightMessage[] }>("/api/simulate/night", {
+    fallbackMessage: "Failed to fetch simulation messages",
+    schema: SimMessagesShape,
+  });
   return data.messages;
 }
 
 export async function fetchLatestEval(): Promise<EvalBenchmarkSummary> {
-  const res = await fetch("/api/eval/latest");
-  if (!res.ok) throw new Error("Failed to fetch latest benchmark");
-  return res.json();
+  return request("/api/eval/latest", {
+    fallbackMessage: "Failed to fetch latest benchmark",
+  });
 }
 
 export async function runEvalBenchmark(
   mode: "gemini" | "fallback",
   split: "dev" | "heldout" | "all" = "heldout"
 ): Promise<EvalBenchmarkSummary> {
-  const res = await fetch("/api/eval/run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mode, split }),
+  return request("/api/eval/run", {
+    init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ mode, split }) },
+    fallbackMessage: "Failed to run benchmark",
   });
-  if (!res.ok) throw new Error("Failed to run benchmark");
-  return res.json();
 }
 
 export async function fetchCoastalWeather(): Promise<CoastalWeatherSnapshot> {
-  const res = await fetch("/api/weather/coastal");
-  if (!res.ok) throw new Error("Failed to fetch coastal weather");
-  return res.json();
+  return request("/api/weather/coastal", {
+    fallbackMessage: "Failed to fetch coastal weather",
+  });
 }
 
 export async function fetchAdvisories(activeOnly = false): Promise<PublicAdvisory[]> {
-  const res = await fetch(`/api/advisories${activeOnly ? "?active=true" : ""}`);
-  if (!res.ok) throw new Error("Failed to load advisories");
-  const data = await res.json();
+  const data = await request<{ advisories: PublicAdvisory[] }>(
+    `/api/advisories${activeOnly ? "?active=true" : ""}`,
+    { fallbackMessage: "Failed to load advisories", schema: AdvisoryListShape }
+  );
   return data.advisories;
 }
 
@@ -234,35 +344,29 @@ export async function publishAdvisoryApi(params: {
   body_bn?: string;
   published_by?: string;
 }): Promise<{ advisory: PublicAdvisory; advisories: PublicAdvisory[] }> {
-  const res = await fetch("/api/advisories", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+  return request("/api/advisories", {
+    init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(params) },
+    fallbackMessage: "Failed to publish advisory",
+    schema: AdvisoryWriteShape,
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Failed to publish advisory" }));
-    throw new Error(err.error || "Failed to publish advisory");
-  }
-  return res.json();
 }
 
 export async function toggleAdvisoryApi(
   id: string,
   active: boolean
 ): Promise<{ advisory: PublicAdvisory; advisories: PublicAdvisory[] }> {
-  const res = await fetch(`/api/advisories/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ active }),
+  return request(`/api/advisories/${encodeURIComponent(id)}`, {
+    init: { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ active }) },
+    fallbackMessage: "Failed to update advisory",
+    schema: AdvisoryWriteShape,
   });
-  if (!res.ok) throw new Error("Failed to update advisory");
-  return res.json();
 }
 
 export async function fetchLiveResources(): Promise<LiveReliefResource[]> {
-  const res = await fetch("/api/resources");
-  if (!res.ok) throw new Error("Failed to load relief resources");
-  const data = await res.json();
+  const data = await request<{ resources: LiveReliefResource[] }>("/api/resources", {
+    fallbackMessage: "Failed to load relief resources",
+    schema: ResourceListShape,
+  });
   return data.resources;
 }
 
@@ -271,22 +375,22 @@ export async function updateLiveResourceApi(params: {
   occupied_count?: number;
   status?: LiveResourceOperationalStatus;
 }): Promise<{ resource: LiveReliefResource; resources: LiveReliefResource[] }> {
-  const res = await fetch(`/api/resources/${encodeURIComponent(params.id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      occupied_count: params.occupied_count,
-      status: params.status,
-    }),
+  return request(`/api/resources/${encodeURIComponent(params.id)}`, {
+    init: {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ occupied_count: params.occupied_count, status: params.status }),
+    },
+    fallbackMessage: "Failed to update relief resource",
+    schema: ResourceWriteShape,
   });
-  if (!res.ok) throw new Error("Failed to update relief resource");
-  return res.json();
 }
 
 export async function fetchRescueUnits(): Promise<RescueUnit[]> {
-  const res = await fetch("/api/units");
-  if (!res.ok) throw new Error("Failed to load rescue units");
-  const data = await res.json();
+  const data = await request<{ units: RescueUnit[] }>("/api/units", {
+    fallbackMessage: "Failed to load rescue units",
+    schema: UnitListShape,
+  });
   return data.units;
 }
 
@@ -296,17 +400,19 @@ export async function updateRescueUnitApi(params: {
   assigned_incident_id?: string | null;
   assigned_location?: string | null;
 }): Promise<{ unit: RescueUnit; units: RescueUnit[] }> {
-  const res = await fetch(`/api/units/${encodeURIComponent(params.id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      status: params.status,
-      assigned_incident_id: params.assigned_incident_id,
-      assigned_location: params.assigned_location,
-    }),
+  return request(`/api/units/${encodeURIComponent(params.id)}`, {
+    init: {
+      method: "PATCH",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({
+        status: params.status,
+        assigned_incident_id: params.assigned_incident_id,
+        assigned_location: params.assigned_location,
+      }),
+    },
+    fallbackMessage: "Failed to update rescue unit",
+    schema: UnitWriteShape,
   });
-  if (!res.ok) throw new Error("Failed to update rescue unit");
-  return res.json();
 }
 
 export async function queryGoogleMapsGrounding(params: {
@@ -316,16 +422,10 @@ export async function queryGoogleMapsGrounding(params: {
   focus?: "hospitals" | "shelters" | "evacuation_routes" | "custom";
   location_label?: string;
 }): Promise<MapsGroundingResponse> {
-  const res = await fetch("/api/maps/grounding", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+  return request("/api/maps/grounding", {
+    init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(params) },
+    fallbackMessage: "Maps grounding request failed",
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Maps grounding request failed" }));
-    throw new Error(err.error || "Maps grounding request failed");
-  }
-  return res.json();
 }
 
 export async function submitSimulatedTwilioSms(params: {
@@ -335,29 +435,23 @@ export async function submitSimulatedTwilioSms(params: {
   offline_queued_at?: string;
   force_fallback?: boolean;
 }): Promise<SimulatedTwilioSmsResponse> {
-  const res = await fetch("/api/webhooks/twilio-sms", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
+  return request("/api/webhooks/twilio-sms", {
+    init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(params) },
+    fallbackMessage: "Simulated SMS gateway delivery failed",
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Simulated SMS gateway delivery failed" }));
-    throw new Error(err.error || "Simulated SMS gateway delivery failed");
-  }
-  return res.json();
 }
 
 export async function streamCommandChatApi(params: {
   message: string;
-  history: import("../types/incident").CommandChatTurn[];
-  persona: import("../types/incident").CommandChatRole;
-  model?: import("../types/incident").CommandChatModel;
+  history: CommandChatTurn[];
+  persona: CommandChatRole;
+  model?: CommandChatModel;
   onDelta: (chunkText: string) => void;
   signal?: AbortSignal;
-}): Promise<import("../types/incident").CommandChatResponse> {
+}): Promise<CommandChatResponse> {
   const res = await fetch("/api/chat/stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: JSON_HEADERS,
     body: JSON.stringify({
       message: params.message,
       history: params.history,
@@ -367,10 +461,7 @@ export async function streamCommandChatApi(params: {
     signal: params.signal,
   });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Chat request failed" }));
-    throw new Error(err.error || `Chat request failed (${res.status})`);
-  }
+  await assertResponseOk(res, "Chat request failed");
 
   const reader = res.body?.getReader();
   if (!reader) {
@@ -379,7 +470,7 @@ export async function streamCommandChatApi(params: {
 
   const decoder = new TextDecoder();
   let buffer = "";
-  let finalResult: import("../types/incident").CommandChatResponse | null = null;
+  let finalResult: CommandChatResponse | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -402,13 +493,14 @@ export async function streamCommandChatApi(params: {
           }
         }
         if (dataLine) {
-          const payload = JSON.parse(dataLine);
+          const rawPayload: unknown = JSON.parse(dataLine);
+          const payload = StreamEventShape.parse(rawPayload);
           if (eventName === "delta" && typeof payload.text === "string") {
             params.onDelta(payload.text);
           } else if (eventName === "done") {
-            finalResult = payload as import("../types/incident").CommandChatResponse;
+            finalResult = StreamDoneShape.parse(rawPayload);
           } else if (eventName === "error") {
-            throw new Error(payload.error || "Gemini chat stream failed.");
+            throw new ApiError(payload.error || "Gemini chat stream failed.", res.status);
           }
         }
       }
