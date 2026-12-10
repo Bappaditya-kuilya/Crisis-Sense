@@ -10,8 +10,8 @@ Multilingual (English, Hindi, Bengali) emergency intake triage, verified-only ma
 ## Quickstart
 
 ```bash
-npm install && npm run dev        # Control Room: http://localhost:3000 | Citizen SOS: http://localhost:3000/?mode=sos
-npm run check                     # TypeScript lint + 118 automated tests + Vite production build
+npm ci && npm run dev             # Control Room: http://localhost:3000 | Citizen SOS: http://localhost:3000/?mode=sos
+npm run check                     # TypeScript lint + 120 automated tests + Vite production build
 npm run test:a11y                 # axe-core WCAG 2.1 Level A/AA audit across 4 views (0 violations)
 npm run eval -- --offline --split=heldout   # Reproducible 54-case held-out benchmark (or --ai for live Gemini)
 ```
@@ -29,13 +29,13 @@ All metrics below come directly from running `npm run eval`, `npm test`, and `np
 
 | Metric | Measured Result | Scope / Proof |
 |---|---|---|
-| **Urgency accuracy (Held-Out, `n = 54`)** | **100.0%** live (`54/54`) · **100.0%** offline (`54/54`) | Live: `GEMINI_MODEL=gemini-3.5-flash-lite` (50 live + 4 fallback); Offline all 104: `100.0%` (`104/104`) |
-| **Critical recall / precision (Held-Out)** | **100.0% / 100.0%** live · **100.0% / 100.0%** offline | Deterministic life-safety floor active (`data/eval-heldout.json`, `n = 54`) |
+| **Urgency accuracy (Held-Out, `n = 54`)** | **100.0%** pure-live (`50/50`) + `4/4` fallback · **100.0%** offline (`54/54`) | Live: `GEMINI_MODEL=gemini-3.5-flash-lite` (50 live + 4 fallback reported separately); Offline all 104: `100.0%` (`104/104`) |
+| **Critical recall / precision (Held-Out)** | **100.0% / 100.0%** live+fallback · **100.0% / 100.0%** offline | Deterministic life-safety floor active (`data/eval-heldout.json`, `n = 54`) |
 | **Post-audit grounding errors** | **0 / 97 claims (0.0%)** live · **0 / 97 (0.0%)** offline | Strict verbatim span check (`0 / 188` across all 104 cases, `src/server/prompts/v1/auditor.ts`) |
 | **Unsafe dedup merges** | **0 / 3,000 pairs** | Verified coordinates (`<= 1.5 km` Haversine) & `90 min` window; unlocated/cross-hazard/resolved refused (`tests/deduperStress.test.ts`, `tests/v23SafetyHardening.test.ts`) |
-| **Multilingual injections & life-safety** | **24 / 24 + NFKC blocked**; real distress preserved | Pure injections capped via suspicion ceiling (`Low`); genuine distress + injection preserves life-safety floor (`tests/multilingualInjection.test.ts`, `tests/v23SafetyHardening.test.ts`) |
+| **Multilingual injections & nonce CSP** | **24 / 24 + NFKC blocked**; per-request nonce + `'strict-dynamic'` CSP | Pure injections capped via suspicion ceiling (`Low`); zero `'unsafe-inline'` in production `script-src` (`tests/securityHardening.test.ts`, `tests/v23SafetyHardening.test.ts`) |
 | **`axe-core` WCAG 2.1 A/AA violations** | **0 across 4 views** | Automated Chromium audit of Dashboard (Light & Dark), Trust & Eval, and Citizen SOS (`npm run test:a11y`) |
-| **Automated tests** | **118 / 118 passing** (`28` test files) | `npm test` + `tsc --noEmit` + Vite build in CI |
+| **Automated tests & lockfile CI** | **120 / 120 passing** (`28` test files) · `npm ci` + DB-hygiene gate | Deterministic `package-lock.json`, `npm test` + `tsc --noEmit` + Vite build in CI |
 
 ## Requirement Coverage Matrix
 
@@ -54,9 +54,9 @@ All metrics below come directly from running `npm run eval`, `npm test`, and `np
 | 11 | Verified-only map & local gazetteer-only coordinates | `src/server/geoGazetteer.ts`, `src/components/VerifiedMap.tsx` | `tests/gazetteer.test.ts`, `tests/markerArrival.test.ts` |
 | 12 | Strict verbatim grounding, numeric scrubbing & life-safety floor | `src/server/prompts/v1/auditor.ts` | `tests/v23SafetyHardening.test.ts`, `tests/auditorNumeric.test.ts` |
 | 13 | No keys in client or repo (public-only Firebase web config) | `src/server/geminiClient.ts`, `.github/workflows/ci.yml` | `tests/hygiene.test.ts`, `tests/operatorAuditDiff.test.ts` |
-| 14 | Prompt injection (EN/HI/BN + suspicion ceiling) and XSS defense | `src/server/security.ts`, `src/server/prompts/v1/auditor.ts`, `server.ts` | `tests/multilingualInjection.test.ts`, `tests/v23SafetyHardening.test.ts` |
-| 15 | PII masking (phones, Indic digits, UPI, IFSC, PAN, Aadhaar, Passport) | `src/server/security.ts`, `src/utils/smsGateway.ts` | `tests/pii.test.ts`, `tests/smsGateway.test.ts`, `tests/v22Hardening.test.ts` |
-| 16 | Automated tests, CI & keyless WIF Cloud Run deploy | `.github/workflows/ci.yml`, `.github/workflows/deploy-cloudrun.yml` | `tests/*.test.ts` (`118/118`) |
+| 14 | Prompt injection (EN/HI/BN + suspicion ceiling) & nonce CSP | `src/server/security.ts`, `src/server/csp.ts`, `server.ts` | `tests/multilingualInjection.test.ts`, `tests/securityHardening.test.ts` |
+| 15 | PII masking (phones, Indic digits, UPI, IFSC, PAN, Aadhaar, URL, names) | `src/server/security.ts`, `src/utils/smsGateway.ts` | `tests/pii.test.ts`, `tests/securityHardening.test.ts`, `tests/v22Hardening.test.ts` |
+| 16 | Automated tests, deterministic `npm ci` & keyless WIF deploy | `.github/workflows/ci.yml`, `package-lock.json`, `Dockerfile` | `tests/*.test.ts` (`120/120`), `tests/hygiene.test.ts` |
 | 17 | Accessibility (WCAG 2.1 Level A/AA across 4 views) | `src/hooks/useModalFocusTrap.ts`, `scripts/run-axe.mjs` | `tests/accessibility.test.ts`, `npm run test:a11y` |
 | 18 | Visible decision-support disclaimer | `src/App.tsx`, `src/components/CitizenSosPortal.tsx` | `tests/accessibility.test.ts`, `tests/smsGateway.test.ts` |
 

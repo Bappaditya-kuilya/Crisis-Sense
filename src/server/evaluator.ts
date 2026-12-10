@@ -356,6 +356,19 @@ export async function runLabelledBenchmark(
   }));
 
   const modelUsed = mode === "gemini" ? getGeminiModel() : "deterministic-fallback";
+  const liveOnlyCases = cases.filter((c) => c.pipeline_mode === "gemini-multi-agent");
+  const liveOnlyUrgencyPct =
+    liveOnlyCases.length > 0
+      ? Number(
+          ((liveOnlyCases.filter((c) => c.urgency_pass).length / liveOnlyCases.length) * 100).toFixed(1)
+        )
+      : null;
+  const liveOnlyLocationPct =
+    liveOnlyCases.length > 0
+      ? Number(
+          ((liveOnlyCases.filter((c) => c.location_pass).length / liveOnlyCases.length) * 100).toFixed(1)
+        )
+      : null;
 
   return {
     run_at: new Date().toISOString(),
@@ -373,6 +386,8 @@ export async function runLabelledBenchmark(
     total_cases: total,
     live_ai_cases: liveAiCases,
     fallback_cases: fallbackCases,
+    live_only_urgency_accuracy_pct: liveOnlyUrgencyPct,
+    live_only_location_accuracy_pct: liveOnlyLocationPct,
     claims_checked: claimsChecked,
     post_audit_hallucinations: postAuditHallucinations,
     urgency_accuracy_pct: urgencyAccuracy,

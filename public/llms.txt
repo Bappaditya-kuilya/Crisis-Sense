@@ -3,18 +3,19 @@
 > Decision-support prototype (not an official emergency dispatch service) for coastal cyclone and urban flood response in Purba Medinipur, West Bengal. Strictly human-in-the-loop: strict verbatim location grounding, independent deterministic life-safety floor, and suggestion-only resource planning (no automated dispatch).
 
 ## Measured Evaluation & Verification Metrics (`v2.3.0`)
-- **Automated Test Suite:** `118 / 118` passing across `28` test files (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`npm run build`).
+- **Automated Test Suite & Reproducible CI:** `120 / 120` passing across `28` test files (`npm test`), deterministic `package-lock.json` (`npm ci`), zero tracked SQLite artifacts, `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`npm run build`).
 - **Held-Out Evaluation (`data/eval-heldout.json`, `n = 54` unseen cases, `benchmark_config: v2.3.0 | verbatim=true | floor=true | dedupe=90m/1.5km`):**
-  - Live Gemini (`GEMINI_MODEL=gemini-3.5-flash-lite`, `50` live + `4` fallback): `100.0%` urgency accuracy (`54/54`), `100.0%` Critical recall (`20/20`), `100.0%` Critical precision (`20/20`), `100.0%` Location F1, `100.0%` Unknown-Stays-Unknown compliance, `0 / 97 claims (0.0%)` post-audit grounding errors.
+  - Live Gemini (`GEMINI_MODEL=gemini-3.5-flash-lite`, `50` live + `4` fallback reported separately): `100.0%` pure-live urgency & location accuracy (`50/50`), `100.0%` overall (`54/54`), `100.0%` Critical recall & precision (`20/20`), `0 / 97 claims (0.0%)` post-audit grounding errors.
   - Offline Deterministic Fallback (`54/54` offline): `100.0%` urgency accuracy (`54/54`), `100.0%` Critical recall & precision, `100.0%` Location F1, `0 / 97 claims (0.0%)` post-audit grounding errors.
   - Combined 104-case corpus (`data/eval-dev.json` + `data/eval-heldout.json`, offline): `100.0%` urgency accuracy (`104/104`), `100.0%` Critical recall & precision, `0 / 188 claims (0.0%)` post-audit grounding errors.
-- **Adversarial & Accessibility Verification:**
+- **Adversarial, Security & Accessibility Verification:**
+  - Production CSP: Per-request cryptographic nonce + `'strict-dynamic'` (zero `'unsafe-inline'` in production `script-src`) with HTML `<script nonce>` injection (`src/server/csp.ts`, `tests/securityHardening.test.ts`).
   - Spatial Haversine (`<= 1.5 km`) & `90 min` dedup stress test: `0 / 3,000` unsafe merges (`tests/deduperStress.test.ts`, `tests/v23SafetyHardening.test.ts`).
   - Multilingual prompt-injection & life-safety tests: `24 / 24` + NFKC pure injections capped at `Low` via suspicion ceiling, while genuine distress with embedded injections preserves its `Critical`/`High` life-safety floor (`tests/multilingualInjection.test.ts`, `tests/v23SafetyHardening.test.ts`).
   - WCAG 2.1 Level A/AA (`axe-core`): `0` violations across 4 views — Control Room Dashboard (Light & Dark), Trust & Eval Analytics, and Citizen SOS Portal (`npm run test:a11y`).
 
 ## Core Architecture & Docs
-- **Modular Express 5 Backend (`server.ts` + `src/server/routes/`):** Scoped route modules (`healthAndEvalRoutes`, `triageRoutes`, `operationsRoutes`, `chatAndMapsRoutes`), atomic SQLite WAL transactions, `GET /api/ready` readiness probe, Docker `HEALTHCHECK`, `X-Request-Id` correlation headers, PII-free structured JSON logs, and graceful `SIGTERM`/`SIGINT` shutdown.
+- **Modular Express 5 Backend (`server.ts`, `src/server/csp.ts`, `src/server/routes/`, `src/server/pipeline/`):** Scoped route modules, modular Vision/Extractor/Prioritizer stage services, atomic SQLite WAL transactions, `GET /api/ready` readiness probe, Docker `HEALTHCHECK`, `X-Request-Id` correlation headers, PII-free structured JSON logs, and graceful `SIGTERM`/`SIGINT` shutdown.
 - **7-Stage Hybrid Triage Pipeline (`src/server/orchestrator.ts`, Prompt Registry `v2.3.0`):** `SecurityGuard@v2.2.0` -> `Vision@v2.0.0` (LLM) -> `Extractor@v2.3.0` (LLM + immediate Zod) -> `Prioritizer@v2.3.0` (LLM + immediate Zod) -> `Auditor@v2.3.0` (strict verbatim evidence spans, life-safety floor vs suspicion ceiling, local EN/HI/BN gazetteer-only coordinates, Indic/ASCII headcount & clinical injury/resource checks) -> `Deduper@v2.3.0` (verified coordinates `<= 1.5 km` Haversine, `90 min` window) -> `Planner@v2.0.0` (`suggestion_only: true`).
 - **Offline SMS Gateway & Citizen SOS Portal (`/?mode=sos`):** Simulated Twilio webhook (`POST /api/webhooks/twilio-sms`) with compact keypad syntax, GSM-7/UCS-2 segment counting, `localStorage` offline outbox queue/flush, masked sender numbers, and XML-escaped TwiML receipts.
 - **Detailed Documentation:** `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/EVALUATION.md`, `docs/DEPLOYMENT.md`, `SECURITY.md`, `LICENSE`.

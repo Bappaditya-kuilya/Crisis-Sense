@@ -1,10 +1,12 @@
 import "dotenv/config";
 import crypto from "crypto";
 import express from "express";
+import fs from "fs";
 import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
 import { closeDb, getDb } from "./src/server/db.ts";
+import { buildCspHeader, generateCspNonce, injectNonceIntoHtml } from "./src/server/csp.ts";
 import { createRateLimiter } from "./src/server/rateLimiter.ts";
 import { realtimeBus } from "./src/server/realtimeBus.ts";
 import { createHealthAndEvalRouter } from "./src/server/routes/healthAndEvalRoutes.ts";
@@ -16,7 +18,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === "production";
 const IS_TEST = process.env.NODE_ENV === "test" || process.argv.some((a) => a.includes(".test."));
 
-export function createApp() {
+export function createApp(options: { isProd?: boolean } = {}) {
+  const isProd = options.isProd ?? IS_PROD;
   const app = express();
   app.disable("x-powered-by");
 
@@ -53,27 +56,12 @@ export function createApp() {
     next();
   });
 
-  // Hardened security headers (preserving AI Studio preview iframe compatibility — no X-Frame-Options/frame-ancestors block)
-  // Production omits 'unsafe-eval'; Google Maps JS API origins explicitly allowlisted for real-time map & live traffic.
-  const scriptSrc = IS_PROD
-    ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://maps.googleapis.com https://maps.gstatic.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://maps.googleapis.com https://maps.gstatic.com";
-
-  const cspHeader = [
-    "default-src 'self'",
-    scriptSrc,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://maps.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://*.openstreetmap.org https://*.googleusercontent.com https://maps.googleapis.com https://maps.gstatic.com https://*.ggpht.com",
-    "connect-src 'self' https://*.googleapis.com https://maps.googleapis.com https://maps.gstatic.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.open-meteo.com ws: wss:",
-    "worker-src 'self' blob:",
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-  ].join("; ");
-
+  // Hardened security headers with per-request cryptographic nonce + 'strict-dynamic' in production
+  // (zero 'unsafe-inline' in production script-src; preserves preview iframe compatibility).
   app.use((_req, res, next) => {
-    res.setHeader("Content-Security-Policy", cspHeader);
+    const nonce = generateCspNonce();
+    res.locals.cspNonce = nonce;
+    res.setHeader("Content-Security-Policy", buildCspHeader({ isProd, nonce }));
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
     // strict-origin-when-cross-origin preserves origin for HTTP-referrer-restricted Google Maps API keys while hiding paths/queries
@@ -173,9 +161,18 @@ async function startServer() {
 
   if (IS_PROD) {
     const distDir = path.resolve(process.cwd(), "dist");
-    app.use(express.static(distDir));
+    const indexHtmlPath = path.join(distDir, "index.html");
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, "utf8")
+      : null;
+
+    // Serve static assets without auto-serving index.html so every HTML response gets a fresh CSP nonce
+    app.use(express.static(distDir, { index: false }));
     app.get("*", (_req, res) => {
-      res.sendFile(path.join(distDir, "index.html"));
+      const nonce = typeof res.locals.cspNonce === "string" ? res.locals.cspNonce : generateCspNonce();
+      const rawHtml = cachedIndexHtml ?? fs.readFileSync(indexHtmlPath, "utf8");
+      res.setHeader("Cache-Control", "no-store");
+      res.type("text/html; charset=utf-8").send(injectNonceIntoHtml(rawHtml, nonce));
     });
   } else {
     const { createServer: createViteServer } = await import("vite");

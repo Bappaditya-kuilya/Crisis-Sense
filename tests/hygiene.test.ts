@@ -73,10 +73,21 @@ test("static security hygiene: zero raw HTML sinks, zero hardcoded secrets, zero
   assert.match(serverSrc, /app\.disable\(["']x-powered-by["']\)/);
 });
 
-test("versioned prompt documentation, CI workflow, Dockerfile, and security policy files exist", () => {
+test("versioned prompt documentation, CI workflow, Dockerfile, lockfile, SQLite gitignore, and modular pipeline files exist", () => {
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "README.md")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "SECURITY.md")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "prompts/v1.0.0.md")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "prompts/v2.3.0.md")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), "Dockerfile")), true);
   assert.equal(fs.existsSync(path.resolve(process.cwd(), ".github/workflows/ci.yml")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "package-lock.json")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "bun.lock")), false);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/csp.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/visionStage.ts")), true);
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), "src/server/pipeline/llmStages.ts")), true);
+
+  const gitignore = fs.readFileSync(path.resolve(process.cwd(), ".gitignore"), "utf8");
+  assert.match(gitignore, /\*\.sqlite/);
+  assert.match(gitignore, /\*\.sqlite-wal/);
+  assert.match(gitignore, /\*\.sqlite-shm/);
 });

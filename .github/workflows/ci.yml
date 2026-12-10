@@ -17,14 +17,22 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
 
-      - name: Install dependencies
+      - name: Verify deterministic lockfile and clean repo hygiene
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci --legacy-peer-deps --no-audit --no-fund
-          else
-            npm install --legacy-peer-deps --no-audit --no-fund
+          if [ ! -f package-lock.json ]; then
+            echo "Missing package-lock.json! Commit a deterministic npm lockfile."
+            exit 1
           fi
+          if git ls-files '*.sqlite*' '*.db*' | grep -q .; then
+            echo "Tracked SQLite database artifact found in repository!"
+            git ls-files '*.sqlite*' '*.db*'
+            exit 1
+          fi
+
+      - name: Install dependencies (deterministic npm ci)
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
 
       - name: Secret hygiene check
         run: |

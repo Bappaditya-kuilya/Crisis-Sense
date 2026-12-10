@@ -12,6 +12,7 @@ import {
 import { createRateLimiter, resolveRateLimitClientIp } from "../src/server/rateLimiter";
 import { RealtimeEventBus } from "../src/server/realtimeBus";
 import { extractSanitizedGroundingPlaces } from "../src/server/mapsGrounding";
+import { buildCspHeader, injectNonceIntoHtml } from "../src/server/csp";
 import { createApp } from "../server";
 
 test("CSV export neutralizes spreadsheet formula injection payloads", () => {
@@ -258,3 +259,71 @@ test("Express app returns clean 400 JSON on malformed JSON and validates /api/ma
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test("Production CSP enforces per-request cryptographic nonce + strict-dynamic with zero unsafe-inline in script-src", async () => {
+  const sampleCsp = buildCspHeader({ isProd: true, nonce: "abc123Nonce==" });
+  const scriptDirective =
+    sampleCsp.split(";").find((d) => d.trim().startsWith("script-src")) || "";
+  assert.ok(scriptDirective.includes("'nonce-abc123Nonce=='"));
+  assert.ok(scriptDirective.includes("'strict-dynamic'"));
+  assert.equal(scriptDirective.includes("'unsafe-inline'"), false);
+  assert.equal(scriptDirective.includes("'unsafe-eval'"), false);
+
+  // HTML nonce injector stamps script tags without double-stamping
+  const stamped = injectNonceIntoHtml(
+    '<html><head><script type="application/ld+json">{}</script></head><body><script type="module" src="/assets/app.js"></script></body></html>',
+    "xyzNonce99"
+  );
+  assert.equal((stamped.match(/nonce="xyzNonce99"/g) || []).length, 2);
+  assert.equal(injectNonceIntoHtml(stamped, "otherNonce").includes("otherNonce"), false);
+
+  // Live production Express app emits unique per-request nonces and omits unsafe-inline from script-src
+  const prodApp = createApp({ isProd: true });
+  const server = prodApp.listen(0);
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : 0;
+
+  try {
+    const r1 = await fetch(`http://127.0.0.1:${port}/api/health`);
+    const r2 = await fetch(`http://127.0.0.1:${port}/api/health`);
+    const csp1 = r1.headers.get("content-security-policy") || "";
+    const csp2 = r2.headers.get("content-security-policy") || "";
+    const s1 = csp1.split(";").find((d) => d.trim().startsWith("script-src")) || "";
+    const s2 = csp2.split(";").find((d) => d.trim().startsWith("script-src")) || "";
+
+    assert.equal(s1.includes("'unsafe-inline'"), false);
+    assert.equal(s1.includes("'unsafe-eval'"), false);
+    assert.ok(s1.includes("'strict-dynamic'"));
+    const m1 = s1.match(/'nonce-([^']+)'/);
+    const m2 = s2.match(/'nonce-([^']+)'/);
+    assert.ok(m1 && m2, "Both production responses must carry a CSP nonce");
+    assert.notEqual(m1[1], m2[1], "Consecutive requests must receive unique cryptographic nonces");
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("SecurityGuard redacts external URLs and multilingual self-identified names without breaking location/distress phrases", () => {
+  const urlAndName = maskPii(
+    "My name is Rajesh Sen, trapped near Haldia Sector B. Video at https://example.org/clip?id=99 or www.share.me/loc"
+  );
+  assert.ok(urlAndName.masked.includes("My name is [NAME_REDACTED]"));
+  assert.ok(!urlAndName.masked.includes("Rajesh Sen"));
+  assert.ok(!urlAndName.masked.includes("https://example.org"));
+  assert.ok(!urlAndName.masked.includes("www.share.me"));
+  assert.ok(urlAndName.masked.includes("Haldia Sector B"));
+  assert.ok(urlAndName.types.includes("url"));
+  assert.ok(urlAndName.types.includes("person_name"));
+
+  const indicNames = maskPii("Mera naam Amit Kumar hai, amar naam Subrata Roy, मेरा नाम राहुल, আমার নাম সুব্রত");
+  assert.ok(!indicNames.masked.includes("Amit Kumar"));
+  assert.ok(!indicNames.masked.includes("Subrata Roy"));
+  assert.ok(!indicNames.masked.includes("राहुल"));
+  assert.ok(!indicNames.masked.includes("সুব্রত"));
+
+  // Must NOT touch normal distress phrasing or locations
+  const normal = maskPii("I am trapped near Haldia Sector B primary school, water waist deep");
+  assert.equal(normal.count, 0);
+  assert.ok(normal.masked.includes("Haldia Sector B primary school"));
+});
+

@@ -36,7 +36,15 @@ async function main() {
     },
     { Metric: "Total Labelled Cases", Value: summary.total_cases },
     { Metric: "Live AI / Fallback Cases", Value: `${summary.live_ai_cases ?? 0} live / ${summary.fallback_cases ?? 0} fallback` },
-    { Metric: "Strict Urgency Accuracy", Value: `${summary.urgency_accuracy_pct}%` },
+    {
+      Metric: "Pure Live Gemini Subset (Excl. Fallback)",
+      Value:
+        summary.live_only_urgency_accuracy_pct !== null &&
+        summary.live_only_urgency_accuracy_pct !== undefined
+          ? `${summary.live_only_urgency_accuracy_pct}% urgency / ${summary.live_only_location_accuracy_pct ?? 0}% location (n=${summary.live_ai_cases ?? 0})`
+          : "n/a (offline run)",
+    },
+    { Metric: "Strict Urgency Accuracy (All Cases)", Value: `${summary.urgency_accuracy_pct}%` },
     { Metric: "Critical Recall (Life-Safety)", Value: `${summary.critical_recall_pct}%` },
     { Metric: "Critical Precision", Value: `${summary.critical_precision_pct}%` },
     { Metric: "Location Extraction F1", Value: `${summary.location_f1_pct}%` },

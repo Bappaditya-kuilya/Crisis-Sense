@@ -201,6 +201,38 @@ export function maskPii(input: string): {
     }
   );
 
+  // 9. External URLs (personal social/tracking links)
+  masked = masked.replace(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, () => {
+    count += 1;
+    types.add("url");
+    return "[URL_REDACTED]";
+  });
+
+  // 10. Explicit self-identified citizen names (EN/HI/BN) without touching locations or distress phrases
+  masked = masked.replace(
+    /\b(my\s+name\s+is|mera\s+naam|amar\s+naam)\s+([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,2})(?=\s*(?:[,.;!?]|from\b|near\b|at\b|in\b|hai\b|calling\b|$))/gi,
+    (_m, intro: string, capturedName: string) => {
+      if (
+        /^(?:trapped|stuck|injured|bleeding|calling|near|at|from|help|urgent|flooded)$/i.test(
+          capturedName.trim()
+        )
+      ) {
+        return _m;
+      }
+      count += 1;
+      types.add("person_name");
+      return `${intro} [NAME_REDACTED]`;
+    }
+  );
+  masked = masked.replace(
+    /(मेरा\s+नाम|আমার\s+নাম)\s+([^\s,.;!?।]+(?:\s+[^\s,.;!?।]+)?)/g,
+    (_m, intro: string) => {
+      count += 1;
+      types.add("person_name");
+      return `${intro} [NAME_REDACTED]`;
+    }
+  );
+
   return {
     masked,
     count,

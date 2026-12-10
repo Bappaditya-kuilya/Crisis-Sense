@@ -6,8 +6,14 @@ coverage/
 *.log
 .env*
 !.env.example
-data/*.db
-data/*.db-wal
-data/*.db-shm
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+data/*.db*
+data/*.sqlite*
 .playwright-cli/
 .gmp_cache/

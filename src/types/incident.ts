@@ -203,6 +203,8 @@ export interface EvalBenchmarkSummary {
   total_cases: number;
   live_ai_cases?: number;
   fallback_cases?: number;
+  live_only_urgency_accuracy_pct?: number | null;
+  live_only_location_accuracy_pct?: number | null;
   claims_checked?: number;
   post_audit_hallucinations?: number;
   urgency_accuracy_pct: number;

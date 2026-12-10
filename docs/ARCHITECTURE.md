@@ -12,13 +12,13 @@ flowchart LR
   end
 
   subgraph Server["Hardened Express 5 Boundary - Modular Routers (server.ts + src/server/routes/)"]
-    SecHeaders["Split Prod/Dev CSP - X-Request-Id - PII-Free JSON Logs<br/>Graceful SIGTERM/SIGINT Shutdown - /api/ready Probe"]
+    SecHeaders["Per-Request Nonce + strict-dynamic Prod CSP - X-Request-Id - PII-Free JSON Logs<br/>Graceful SIGTERM/SIGINT Shutdown - /api/ready Probe"]
     RateLimits["Socket-IP LRU Rate Limiters<br/>120/m Triage & SMS - 30/m Chat & Maps - 60/m Ops"]
     SSEBus["Real-Time SSE Event Bus<br/>/api/events/stream (100-Client Cap)"]
     Routes["4 Domain Routers: healthAndEval - triage - operations - chatAndMaps"]
   end
 
-  subgraph AI["Server-Only Hybrid Pipeline & Safety Core (Prompt Registry v2.3.0)"]
+  subgraph AI["Server-Only Hybrid Pipeline (src/server/pipeline/ + Prompt Registry v2.3.0)"]
     Triage["7-Stage Hybrid Triage Pipeline<br/>Guard -> Vision -> Extract+Zod -> Prioritize+Zod -> Auditor -> Haversine Deduper -> Planner"]
     Gazetteer["Local Gazetteer Only (src/server/geoGazetteer.ts)<br/>EN/HI/BN Native Scripts + Edit-Distance-1 Match - Unknown Stays Null"]
     Resilience["Circuit Breaker + Bounded LRU Cache<br/>+ Native EN/HI/BN Deterministic Offline Fallback"]

@@ -32,7 +32,8 @@ npm run eval -- --offline --split=all                                    # Full 
 
 | Metric | Live Gemini (`gemini-3.5-flash-lite`, `n = 54`) | Offline Fallback v2.3 (`--offline`, `n = 54`) | Combined Offline (`n = 104`) |
 |---|---:|---:|---:|
-| **Strict Urgency Accuracy** | **100.0%** (`54 / 54`) | **100.0%** (`54 / 54`) | **100.0%** (`104 / 104`) |
+| **Pure Live Gemini Subset (Excl. Fallback)** | **100.0%** urgency & location (`50 / 50`) | `n/a` (offline run) | `n/a` (offline run) |
+| **Strict Urgency Accuracy (All Cases)** | **100.0%** (`54 / 54`, incl. 4 fallback) | **100.0%** (`54 / 54`) | **100.0%** (`104 / 104`) |
 | **Critical Recall (Life-Safety)** | **100.0%** (`20 / 20`) | **100.0%** (`20 / 20`) | **100.0%** (`40 / 40`) |
 | **Critical Precision** | **100.0%** (`20 / 20`) | **100.0%** (`20 / 20`) | **100.0%** (`40 / 40`) |
 | **Location Extraction F1** | **100.0%** | **100.0%** | **100.0%** |
@@ -67,7 +68,7 @@ Identical diagonal matrix achieved on both Live Gemini (`gemini-3.5-flash-lite`,
 - **Why live held-out accuracy improved from `90.7%` (`v2.2.0`) to `100.0%` (`v2.3.0`):** Adding the deterministic **life-safety floor** inside `Auditor@v2.3.0` prevented live LLM under-triage of Critical obstetric/flood distress cases (`ho-08`, `ho-46`), while immediate post-LLM **Zod validation** cleanly routed 4 transient rate-limit/malformed responses to the deterministic fallback engine.
 - **Scope boundary:** `0 / 97` post-audit grounding errors reflects measured performance on this 54-case held-out corpus — it does **not** guarantee zero errors on arbitrary unseen open-world messages, which is why human verification remains mandatory on every low-confidence, unlocated, or flagged report.
 
-## 4. Adversarial & Safety Stress Tests (`npm test` — `118 / 118` Passing)
+## 4. Adversarial & Safety Stress Tests (`npm test` — `120 / 120` Passing)
 
 | Stress Suite | Test File | Measured Result |
 |---|---|---|
