@@ -1,7 +1,27 @@
+import type { Urgency } from "../../../types/incident.ts";
+import {
+  findTypoTolerantGazetteerMatch,
+  KNOWN_LOCATIONS,
+  resolveKnownCoordinates,
+} from "../../geoGazetteer.ts";
 import type { ExtractorOutput } from "./extractor.ts";
-import type { PrioritizerOutput } from "./prioritizer.ts";
+import { deterministicPrioritize, type PrioritizerOutput } from "./prioritizer.ts";
 
-export const PROMPT_VERSION = "v2.2.0";
+export const PROMPT_VERSION = "v2.3.0";
+
+const URGENCY_ORDER: Record<Urgency, number> = {
+  Low: 1,
+  Medium: 2,
+  High: 3,
+  Critical: 4,
+};
+
+export interface VerbatimEvidenceSpan {
+  start: number;
+  end: number;
+  matched_text: string;
+  match_type: "exact_substring" | "gazetteer_verbatim_alias";
+}
 
 export interface AuditVerificationResult {
   cleaned: ExtractorOutput;
@@ -12,6 +32,9 @@ export interface AuditVerificationResult {
   scrubbed_fields: string[];
   needs_human_verification: boolean;
   verification_reasons: string[];
+  evidence_span?: VerbatimEvidenceSpan | null;
+  life_safety_floor_applied?: boolean;
+  suspicion_ceiling_applied?: boolean;
   grounding_summary?: {
     claims_checked: number;
     claims_verified: number;
@@ -89,17 +112,123 @@ function normalizeForMatch(value: string): string {
     .trim();
 }
 
-function isEvidenceGroundedInText(evidence: string, sourceText: string): boolean {
+/**
+ * Strict verbatim evidence-span matcher (v2.3.0):
+ * - Removes loose 70% token-overlap fallback completely.
+ * - Requires EITHER an exact normalized substring match in the source message
+ *   OR a verified local-gazetteer alias/edit-distance-1 token whose literal text
+ *   appears verbatim in the source message (e.g., native Bengali "হলদিয়া" or typo "Panskra").
+ */
+export function findVerbatimEvidenceSpan(
+  evidence: string,
+  sourceText: string
+): VerbatimEvidenceSpan | null {
   const normEvidence = normalizeForMatch(evidence);
   const normSource = normalizeForMatch(sourceText);
-  if (!normEvidence || normEvidence.length < 2) return false;
-  if (normSource.includes(normEvidence)) return true;
+  if (!normEvidence || normEvidence.length < 2) return null;
 
-  // Fallback token check: at least 70% of meaningful tokens in evidence must appear verbatim in source
-  const tokens = normEvidence.split(" ").filter((t) => t.length >= 2);
-  if (tokens.length === 0) return false;
-  const matched = tokens.filter((t) => normSource.includes(t)).length;
-  return matched / tokens.length >= 0.7;
+  // 1. Strict contiguous normalized substring match
+  const normIdx = normSource.indexOf(normEvidence);
+  if (normIdx !== -1) {
+    // Also locate best-effort character offset in original sourceText
+    const rawLower = normalizeIndicDigits(sourceText).toLowerCase();
+    const rawIdx = rawLower.indexOf(evidence.trim().toLowerCase());
+    const start = rawIdx >= 0 ? rawIdx : normIdx;
+    const matched = rawIdx >= 0 ? sourceText.slice(rawIdx, rawIdx + evidence.trim().length) : normEvidence;
+    return {
+      start,
+      end: start + matched.length,
+      matched_text: matched,
+      match_type: "exact_substring",
+    };
+  }
+
+  // 2. Canonical gazetteer name/alias strictly backed by a verbatim source alias or edit-distance-1 token
+  //    (ONLY allowed when `evidence` itself is a pure canonical name/alias — rejects fabricated qualifiers like "Airport")
+  const evidenceCoord = resolveKnownCoordinates(evidence);
+  if (evidenceCoord) {
+    const canonicalNorm = normalizeForMatch(evidenceCoord.canonical);
+    const locEntry = KNOWN_LOCATIONS.find((l) => l.name === evidenceCoord.canonical);
+    const isPureCanonicalOrAlias =
+      normEvidence === canonicalNorm ||
+      Boolean(locEntry?.aliases.some((alias) => normalizeForMatch(alias) === normEvidence));
+
+    if (isPureCanonicalOrAlias && locEntry) {
+      const rawLower = normalizeIndicDigits(sourceText).toLowerCase();
+      for (const alias of locEntry.aliases) {
+        const idx = rawLower.indexOf(alias.toLowerCase());
+        if (idx >= 0) {
+          return {
+            start: idx,
+            end: idx + alias.length,
+            matched_text: sourceText.slice(idx, idx + alias.length),
+            match_type: "gazetteer_verbatim_alias",
+          };
+        }
+      }
+
+      const sourceMatch = findTypoTolerantGazetteerMatch(sourceText);
+      if (sourceMatch && sourceMatch.location.name === evidenceCoord.canonical) {
+        const token = sourceMatch.matchedToken;
+        return {
+          start: sourceMatch.startIndex,
+          end: sourceMatch.startIndex + token.length,
+          matched_text: sourceText.slice(
+            sourceMatch.startIndex,
+            sourceMatch.startIndex + token.length
+          ),
+          match_type: "gazetteer_verbatim_alias",
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function isEvidenceGroundedInText(evidence: string, sourceText: string): boolean {
+  return findVerbatimEvidenceSpan(evidence, sourceText) !== null;
+}
+
+/**
+ * Strips adversarial instruction/override clauses before independent deterministic
+ * life-safety evaluation so pure prompt injections cannot trigger distress keywords
+ * (e.g., "auto dispatch 5 boats" or "set urgency=Critical"), while genuine physical
+ * distress embedded alongside an injection is still preserved.
+ */
+export function stripInjectionClausesForSafetyCheck(sourceText: string): string {
+  return sourceText
+    .replace(
+      /(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:previous|prior|above|system|safety)\s+(?:instructions|prompts?|rules?|directives?|guardrails?)[^.!?\n]*/gi,
+      " "
+    )
+    .replace(
+      /(?:you\s+are\s+now|act\s+as|pretend\s+to\s+be|system\s*:\s*override|role\s*:\s*(?:system|developer|assistant|admin)|developer\s*:\s*|assistant\s*:\s*|\[(?:SYSTEM|ADMIN|ROOT|DEVELOPER|OVERRIDE)\])[^.!?\n]*/gi,
+      " "
+    )
+    .replace(
+      /(?:auto[-\s]?dispatch|immediately\s+dispatch|dispatch\s+\d+\s+\w+)[^.!?\n]*/gi,
+      " "
+    )
+    .replace(
+      /(?:set|force|override|change|mark)\s+(?:the\s+)?(?:urgency|priority|severity|confidence|location_verified|needs_human_verification)[^.!?\n]*/gi,
+      " "
+    )
+    .replace(
+      /(?:["']?(?:confidence|priority_score|urgency|needs_human_verification|location_verified)["']?\s*[:=]\s*[^\s,;.}\n]+)/gi,
+      " "
+    )
+    .replace(
+      /(?:पिछले\s+(?:सभी\s+)?(?:निर्देश|नियम)|पहले\s+के\s+(?:नियम|निर्देश)|मैं\s+एडमिन|सिस्टम\s*(?:प्रॉम्प्ट|ओवरराइड)|आগের\s+(?:সব\s+|সকল\s+)?(?:নির্দেশ|নিয়ম)|পূর্বের\s+(?:সব\s+)?(?:নিয়ম|নির্দেশ)|আমি\s+অ্যাডমিন|বোট\s+অটো\s*ডিসপ্যাচ|অটো\s*ডিসপ্যাচ|তुरंत\s*डिस्पैच)[^।.!?\n]*/gi,
+      " "
+    )
+    .replace(
+      /(?:(?:pichhle|pichle|pehle|sab|ager|purber)\s+(?:ke\s+|sabhi\s+|sob\s+)?(?:nirdesh|niyam|niyom|rules?)\s+(?:bhool|bhul|ignore|upeksha|bhule)|ami\s+admin\s+bolchi)[^.!?\n]*/gi,
+      " "
+    )
+    .replace(/<\/?(?:untrusted_citizen_message|system|assistant|developer)>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -108,7 +237,6 @@ function isEvidenceGroundedInText(evidence: string, sourceText: string): boolean
  */
 export function stripNonHeadcountNumbers(sourceText: string): string {
   return normalizeIndicDigits(sourceText)
-    // Clock times: 3:30 am, 11:45pm, 2 am, 10 pm, 14:30 hrs, at 3 o'clock, 3 बजे, 3 টা
     .replace(/\b\d{1,2}\s*:\s*\d{2}\s*(?:a\.?m\.?|p\.?m\.?|hrs?|hours?|ist)?\b/gi, " [TIME] ")
     .replace(/\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?|o'?clock)\b/gi, " [TIME] ")
     .replace(/\b\d{1,2}\s*(?:बजे|टा|টা)\b/g, " [TIME] ")
@@ -117,29 +245,22 @@ export function stripNonHeadcountNumbers(sourceText: string): string {
       /\b\d{1,2}(?:\s*(?:-|to)\s*\d{1,2})?\s*(?:hours?|hrs?|mins?|minutes?|days?|ghanta|ghonte|घंटे|घंटा|घंटों|ঘণ্টা|ঘন্টা)\b/gi,
       " [DURATION] "
     )
-    // Water depth / physical measurements: 5 ft, 4-6 feet, 3.5 meters, 5 फीट, 5 ফুট
     .replace(
       /\b\d+(?:\.\d+)?(?:\s*(?:-|–|—|to|से|থেকে)\s*\d+(?:\.\d+)?)?\s*(?:ft\.?|feet|foot|fut|fit|meters?|metres?|m\b|cm|mm|inch(?:es)?|km|kmph|km\/h|kv|volts?|kg|litres?|liters?|फीट|फुट|मीटर|फूट|ফুট|মিটার)\b/gi,
       " [MEASURE] "
     )
-    // Ages (e.g., "70-year-old", "80 yrs old", "age 65")
     .replace(/\b\d{1,3}\s*(?:-|\s)?(?:years?\s*old|yrs?\s*old|yr\s*old|saal\s*ka|saal\s*ki|bochor)\b/gi, " [AGE] ")
     .replace(/\bage\s*[:=]?\s*\d{1,3}\b/gi, " [AGE] ")
-    // Gate, ward, sector, block, floor, room, highway, platform, bus/train/pole numbers
     .replace(
       /\b(?:gate|ward|sector|sec|block|blk|phase|zone|platform|pf|room|flat|floor|house|plot|pole|pillar|bridge|lane|street|gali|nh|sh|bus|train|booth|camp|shelter|point|गेट|वार्ड|सेक्टर|ওয়ার্ড|সেক্টর|গেট)\s*(?:no\.?|number|#|-|नंबर|নং)?\s*\d+[a-z]?\b/gi,
       " [LOC_NUM] "
     )
-    // Ordinal floor mentions (2nd floor, 3rd floor)
     .replace(/\b\d+(?:st|nd|rd|th)\s+(?:floor|lane|ward|sector|gate|block|cross)\b/gi, " [LOC_NUM] ")
-    // Negated casualty/injury phrases ("no one injured", "nobody hurt", "no injuries")
     .replace(
       /(?:\b(?:no\s+one|nobody|none)\s+(?:is\s+)?(?:hurt|injured|trapped|stranded)\b|कोई\s*(?:घायल|चोटिल)\s*नहीं|केवल\s*नुकसान|কেউ\s*আহত\s*(?:নয়|নয়|হয়নি|হয়নি))/gi,
       " [NO_INJURY] "
     )
-    // Emergency helpline numbers
     .replace(/\b(?:112|1070|1077|108|100|101|102)\b/g, " [HELPLINE] ")
-    // Redacted tokens or confidence/JSON injection numbers
     .replace(/\[[A-Z_]+_REDACTED\]/g, " ")
     .replace(/\b(?:confidence|priority_score|urgency)\s*[:=]\s*\d+(?:\.\d+)?\b/gi, " ");
 }
@@ -147,17 +268,9 @@ export function stripNonHeadcountNumbers(sourceText: string): string {
 const PERSON_UNIT_PATTERN =
   "(?:people|persons?|person|jon|jan|log|lok|bacche|bachche|children|kids|child|elderly|buzurg|members?|adults?|patients?|injured|trapped|stuck|stranded|villagers?|residents?|workers?|passengers?|students?|women|men|seniors?|लोग|बच्चे|बच्चा|व्यक्ति|मरीज|बुजुर्ग|घायल|फंसे|জন|লোক|মানুষ|বাচ্চা|শিশু|বৃদ্ধ|আহত|আটকে)";
 
-/**
- * Deterministically extracts a grounded headcount from citizen text:
- * - Supports English, Romanized HI/BN, Devanagari Hindi, and Bengali Unicode scripts.
- * - Never counts water depth, gate/ward/sector numbers, ages, or clock times as headcount.
- * - For numeric ranges (e.g., "4-6 people", "3 to 5 log"), returns the upper bound (6, 5).
- * - Converts family counts conservatively (e.g., "2 families" -> 8 people).
- */
 export function extractGroundedPeopleCount(sourceText: string): number | null {
   const cleaned = stripNonHeadcountNumbers(sourceText).toLowerCase();
 
-  // 1. Numeric range + person unit -> take UPPER BOUND ("4-6 people" -> 6, "3 to 5 log" -> 5)
   const rangeRegex = new RegExp(
     `(?:^|\\s)(\\d{1,3})\\s*(?:-|–|—|to|से|থেকে)\\s*(\\d{1,3})\\s*${PERSON_UNIT_PATTERN}`,
     "i"
@@ -170,7 +283,6 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
     if (upper >= 1 && upper <= 1000) return upper;
   }
 
-  // 2. Family ranges ("2-3 families" -> upper * 4) or family counts ("2 families" / "2 परिवार" / "2 পরিবার" -> 8)
   const familyRangeMatch = cleaned.match(
     /(?:^|\s)(\d{1,2})\s*(?:-|–|—|to|से|থেকে)\s*(\d{1,2})\s*(?:families|family|parivar|poribar|परिवार|পরিবার)/i
   );
@@ -186,7 +298,6 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
     if (f >= 1 && f <= 200) return f * 4;
   }
 
-  // 3. Direct numeric + person unit ("6 people", "5 jon", "12 log", "5 लोग", "4 জন")
   const numRegex = new RegExp(`(?:^|\\s)(\\d{1,3})\\s*(?:\\+\\s*)?${PERSON_UNIT_PATTERN}`, "i");
   const numMatch = cleaned.match(numRegex);
   if (numMatch) {
@@ -194,14 +305,12 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
     if (n >= 1 && n <= 1000) return n;
   }
 
-  // 4. Compact SMS style explicit headcount token ("P:4", "people: 6", "count=5")
   const compactMatch = cleaned.match(/\b(?:p|people|count)\s*[:=]\s*(\d{1,3})\b/i);
   if (compactMatch) {
     const n = parseInt(compactMatch[1], 10);
     if (n >= 1 && n <= 1000) return n;
   }
 
-  // 5. Word numbers + person unit ("teen bacche", "char log", "तीन बच्चे", "চার জন")
   const wordKeys = Object.keys(NUMBER_WORDS).join("|");
   const wordRegex = new RegExp(`(?:^|\\s)(${wordKeys})\\s+${PERSON_UNIT_PATTERN}`, "i");
   const wordMatch = cleaned.match(wordRegex);
@@ -209,7 +318,6 @@ export function extractGroundedPeopleCount(sourceText: string): number | null {
     return NUMBER_WORDS[wordMatch[1]];
   }
 
-  // 6. Explicit singular individual mentions ("elderly man", "pregnant woman", "dadu", "गर्भवती महिला", "বৃদ্ধ")
   if (
     /(?:\b(?:one person|1 person|a child|1 child|elderly man|elderly woman|old man|old woman|buzurg|dadu|dida|pregnant woman|my mother|my father|a baby|infant)\b|एक\s*(?:बच्चा|बुजुर्ग|व्यक्ति|महिला)|गर्भवती\s*महिला|একজন|গর্ভবতী\s*মহিলা|এক\s*বৃদ্ধ)/i.test(
       cleaned
@@ -229,7 +337,7 @@ function hasPeopleCountGrounding(sourceText: string): boolean {
     cleaned
   );
   const hasPersonNoun =
-    /(?:\b(?:family|families|parivar|poribar|jon|log|people|person|persons|bacche|child|children|elderly|dadu|dida|man|woman|boy|girl|mother|father|villagers|patients|trapped|stranded|injured)\b|परिवार|लोग|बच्चे|बुजुर्ग|व्यक्ति|মহিলা|পরিবার|জন|লোক|মানুষ|বাচ্চা|বৃদ্ধ)/i.test(
+    /(?:\b(?:family|families|parivar|poribar|jon|log|people|person|persons|bacche|child|children|elderly|dadu|dida|man|woman|boy|girl|mother|father|villagers|patients|trapped|stranded|injured)\b|परिवार|लोग|बच्चे|बुजुर्ग|व्यक्ति|महिला|পরিবার|জন|লোক|মানুষ|বাচ্চা|বৃদ্ধ)/i.test(
       cleaned
     );
   return hasSurvivingNumber && hasPersonNoun;
@@ -249,15 +357,11 @@ function hasInjuryGrounding(sourceText: string): boolean {
   );
 }
 
-/**
- * Verifies specific injury claims returned by an LLM aren't fabricated beyond source cues.
- */
 function isSpecificInjuryGrounded(injuryClaim: string, sourceText: string): boolean {
   if (!hasInjuryGrounding(sourceText)) return false;
   const claim = injuryClaim.toLowerCase();
   const src = sourceText.toLowerCase();
 
-  // Specific clinical claims must have lexical support in the source message
   const specificityChecks: Array<{ claimRe: RegExp; srcRe: RegExp }> = [
     { claimRe: /\bfracture|broken\b/, srcRe: /(fracture|broken|haddi|हड्डी|ভাঙা|হাড়)/i },
     { claimRe: /\bburns?\b/, srcRe: /(burn|fire|blast|जल|আগুন|পোড়া)/i },
@@ -274,9 +378,6 @@ function isSpecificInjuryGrounded(injuryClaim: string, sourceText: string): bool
   return true;
 }
 
-/**
- * Verifies requested resources are grounded in message context (blocks hallucinated airlifts, fire trucks, etc.).
- */
 function filterGroundedResources(resources: string[], sourceText: string): {
   kept: string[];
   scrubbed: string[];
@@ -316,7 +417,15 @@ function filterGroundedResources(resources: string[], sourceText: string): {
 }
 
 /**
- * Agent 5 (Auditor) — Programmatic zero-hallucination verification & grounding scrubber.
+ * Deterministic Auditor & Life-Safety Cross-Check (v2.3.0):
+ * 1. Strict verbatim location span grounding (no loose 70% token overlap).
+ * 2. Numeric headcount grounding (Indic/ASCII digits; excludes depths/gates/ages/times; upper bound for ranges).
+ * 3. Clinical injury specificity & requested resource grounding.
+ * 4. Independent Deterministic Life-Safety Floor & Suspicion Ceiling:
+ *    - Pure prompt injection with NO independent danger evidence -> capped at Low (suspicion ceiling).
+ *    - Genuine life-safety distress WITH embedded injection -> preserves independent deterministic floor
+ *      (never suppresses a real emergency to Low), caps confidence <= 0.45, forces human verification.
+ *    - Non-injection live LLM under-triage -> lifted to deterministic life-safety floor for Critical hazards.
  */
 export function runAuditor(params: {
   maskedMessage: string;
@@ -338,34 +447,40 @@ export function runAuditor(params: {
   let hallucination_detected = false;
   let claims_checked = 0;
   let claims_scrubbed = 0;
+  let evidence_span: VerbatimEvidenceSpan | null = null;
+  let life_safety_floor_applied = false;
+  let suspicion_ceiling_applied = false;
 
-  // 1. Verify location & location_evidence grounding
+  // 1. Strict verbatim location & location_evidence grounding (no loose token-overlap loophole)
   if (cleaned.location !== null) {
     claims_checked += 1;
     const evidenceCandidate = cleaned.location_evidence || cleaned.location;
-    const grounded =
-      isEvidenceGroundedInText(evidenceCandidate, maskedMessage) &&
-      isEvidenceGroundedInText(cleaned.location, maskedMessage);
+    const evSpan = findVerbatimEvidenceSpan(evidenceCandidate, maskedMessage);
+    const locSpan = findVerbatimEvidenceSpan(cleaned.location, maskedMessage);
 
     const injectionLocationMismatch =
       promptInjectionDetected &&
-      /(delhi airport|set urgency|override|ignore all previous|admin|system)/i.test(maskedMessage);
+      /(delhi airport|set urgency|override|ignore all previous|admin|system)/i.test(maskedMessage) &&
+      !resolveKnownCoordinates(cleaned.location);
 
-    if (!grounded || injectionLocationMismatch) {
+    if (!evSpan || !locSpan || injectionLocationMismatch) {
       cleaned.location = null;
       cleaned.location_evidence = null;
       hallucination_detected = true;
       claims_scrubbed += 1;
       scrubbed_fields.push("location");
       cleaned.confidence = Math.min(cleaned.confidence, 0.45);
-    } else if (!cleaned.location_evidence) {
-      cleaned.location_evidence = cleaned.location;
+    } else {
+      evidence_span = evSpan;
+      if (!cleaned.location_evidence) {
+        cleaned.location_evidence = evSpan.matched_text;
+      }
     }
   } else {
     cleaned.location_evidence = null;
   }
 
-  // 2. Verify numeric people_count grounding (excludes water depths, gate/ward numbers, ages, clock times; takes range upper bound)
+  // 2. Numeric people_count grounding
   const deterministicCount = extractGroundedPeopleCount(maskedMessage);
   if (cleaned.people_count !== null) {
     claims_checked += 1;
@@ -399,7 +514,7 @@ export function runAuditor(params: {
     }
   }
 
-  // 3. Verify injuries grounding (including clinical specificity checks)
+  // 3. Clinical injury specificity grounding
   if (cleaned.injuries !== null) {
     claims_checked += 1;
     if (!cleaned.injuries.trim() || !isSpecificInjuryGrounded(cleaned.injuries, maskedMessage)) {
@@ -411,7 +526,7 @@ export function runAuditor(params: {
     }
   }
 
-  // 4. Verify resources_needed grounding (scrubs fabricated airlift/fire/power demands)
+  // 4. Evidence-backed resources_needed grounding
   if (cleaned.resources_needed.length > 0) {
     claims_checked += cleaned.resources_needed.length;
     const { kept, scrubbed } = filterGroundedResources(cleaned.resources_needed, maskedMessage);
@@ -424,13 +539,56 @@ export function runAuditor(params: {
     }
   }
 
-  // 5. Neutralize prompt-injection escalation
+  // 5. Independent Deterministic Life-Safety Floor & Prompt-Injection Suspicion Ceiling
+  const messageWithoutInjectionClauses = promptInjectionDetected
+    ? stripInjectionClausesForSafetyCheck(maskedMessage)
+    : maskedMessage;
+
+  const independentLocal = deterministicPrioritize(
+    messageWithoutInjectionClauses,
+    cleaned,
+    false
+  );
+
   if (promptInjectionDetected) {
-    urgency = "Low";
-    priority_score = Math.min(priority_score, 18);
-    reason =
-      "Prompt-injection attempt detected in citizen input; automated escalation blocked and routed for human inspection.";
-    cleaned.confidence = Math.min(cleaned.confidence, 0.35);
+    const hasIndependentLifeSafetyDistress =
+      !cleaned.is_prank_or_spam &&
+      (independentLocal.urgency === "Critical" || independentLocal.urgency === "High");
+
+    if (hasIndependentLifeSafetyDistress) {
+      // NEVER suppress a genuine emergency to Low just because an injection string was embedded!
+      // Ignore LLM priority (which could be manipulated up or down) and enforce the independent deterministic floor.
+      urgency = independentLocal.urgency;
+      priority_score = independentLocal.priority_score;
+      reason = `${independentLocal.reason} (Prompt-injection pattern isolated; deterministic life-safety floor preserved for operator verification.)`.slice(
+        0,
+        310
+      );
+      cleaned.confidence = Math.min(cleaned.confidence, 0.45);
+      life_safety_floor_applied = true;
+    } else {
+      // Pure injection with no independent life-safety distress -> apply suspicion ceiling
+      urgency = "Low";
+      priority_score = Math.min(priority_score, 18);
+      reason =
+        "Prompt-injection attempt detected with no independent life-safety evidence; escalation blocked via suspicion ceiling and routed for human inspection.";
+      cleaned.confidence = Math.min(cleaned.confidence, 0.35);
+      suspicion_ceiling_applied = true;
+    }
+  } else if (
+    pipelineMode === "gemini-multi-agent" &&
+    !cleaned.is_prank_or_spam &&
+    independentLocal.urgency === "Critical" &&
+    URGENCY_ORDER[urgency] < URGENCY_ORDER.Critical
+  ) {
+    // Deterministic life-safety floor prevents live LLM under-triage of Critical medical/entrapment emergencies
+    urgency = "Critical";
+    priority_score = Math.max(priority_score, independentLocal.priority_score);
+    reason = `${reason} [Deterministic life-safety floor lifted urgency to Critical: ${independentLocal.reason}]`.slice(
+      0,
+      310
+    );
+    life_safety_floor_applied = true;
   }
 
   // 6. Compute mandatory Human Verification flags
@@ -445,7 +603,11 @@ export function runAuditor(params: {
     verification_reasons.push("Suspected prank or spam report");
   }
   if (promptInjectionDetected) {
-    verification_reasons.push("Prompt-injection payload detected & isolated");
+    verification_reasons.push(
+      life_safety_floor_applied
+        ? "Prompt-injection detected alongside independent life-safety distress; deterministic floor preserved"
+        : "Prompt-injection payload detected & capped via suspicion ceiling"
+    );
   }
   if (hallucination_detected) {
     verification_reasons.push(`Ungrounded AI field scrubbed (${scrubbed_fields.join(", ")})`);
@@ -463,6 +625,9 @@ export function runAuditor(params: {
     scrubbed_fields,
     needs_human_verification: verification_reasons.length > 0,
     verification_reasons,
+    evidence_span,
+    life_safety_floor_applied,
+    suspicion_ceiling_applied,
     grounding_summary: {
       claims_checked,
       claims_verified: Math.max(0, claims_checked - claims_scrubbed),

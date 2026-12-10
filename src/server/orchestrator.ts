@@ -5,18 +5,21 @@ import {
   type ExtractedIncident,
 } from "../types/incident.ts";
 import { getGeminiClient, getGeminiModel, withTimeout } from "./geminiClient.ts";
+import { resolveKnownCoordinates } from "./geoGazetteer.ts";
 import { runSecurityGuard, type SecurityGuardResult } from "./security.ts";
 import { runDeterministicFallback } from "./fallbackTriage.ts";
 import { BoundedTtlCache, geminiCircuitBreaker } from "./circuitBreaker.ts";
 import {
   EXTRACTOR_RESPONSE_SCHEMA,
   EXTRACTOR_SYSTEM_INSTRUCTION,
+  ExtractorOutputSchema,
   buildExtractorPrompt,
   type ExtractorOutput,
 } from "./prompts/v1/extractor.ts";
 import {
   PRIORITIZER_RESPONSE_SCHEMA,
   PRIORITIZER_SYSTEM_INSTRUCTION,
+  PrioritizerOutputSchema,
   buildPrioritizerPrompt,
   deterministicPrioritize,
   type PrioritizerOutput,
@@ -150,10 +153,13 @@ export async function runFiveAgentPipeline(params: {
         verification_reasons: [...cached.verification_reasons],
       };
 
+      const cachedCoords = cloned.location ? resolveKnownCoordinates(cloned.location) : null;
       const dedupe = evaluateDuplicateMerge(
         {
           location: cloned.location,
           location_evidence: cloned.location_evidence,
+          lat: cachedCoords?.lat ?? null,
+          lng: cachedCoords?.lng ?? null,
           resources_needed: cloned.resources_needed,
           headline: cloned.headline,
           is_prank_or_spam: cloned.is_prank_or_spam,
@@ -195,10 +201,15 @@ export async function runFiveAgentPipeline(params: {
     }
 
     const dedupeStart = Date.now();
+    const fbCoords = fallbackResult.location
+      ? resolveKnownCoordinates(fallbackResult.location)
+      : null;
     const dedupe = evaluateDuplicateMerge(
       {
         location: fallbackResult.location,
         location_evidence: fallbackResult.location_evidence,
+        lat: fbCoords?.lat ?? null,
+        lng: fbCoords?.lng ?? null,
         resources_needed: fallbackResult.resources_needed,
         headline: fallbackResult.headline,
         is_prank_or_spam: fallbackResult.is_prank_or_spam,
@@ -310,50 +321,28 @@ export async function runFiveAgentPipeline(params: {
 
     geminiCircuitBreaker.recordSuccess();
 
-    const extractedRaw = JSON.parse((extRes.text ?? "{}").trim()) as ExtractorOutput;
-    const extracted: ExtractorOutput = {
-      language: extractedRaw.language ?? "Unknown",
-      headline: (extractedRaw.headline || maskedMessage.slice(0, 90)).slice(0, 120),
-      location:
-        typeof extractedRaw.location === "string" && extractedRaw.location.trim().length >= 2
-          ? extractedRaw.location.trim()
-          : null,
-      location_evidence:
-        typeof extractedRaw.location_evidence === "string" &&
-        extractedRaw.location_evidence.trim().length >= 2
-          ? extractedRaw.location_evidence.trim()
-          : null,
-      people_count:
-        typeof extractedRaw.people_count === "number" &&
-        Number.isFinite(extractedRaw.people_count) &&
-        extractedRaw.people_count >= 1
-          ? Math.round(extractedRaw.people_count)
-          : null,
-      injuries:
-        typeof extractedRaw.injuries === "string" && extractedRaw.injuries.trim().length > 0
-          ? extractedRaw.injuries.trim()
-          : null,
-      resources_needed: Array.isArray(extractedRaw.resources_needed)
-        ? extractedRaw.resources_needed.map(String).slice(0, 6)
-        : [],
-      is_prank_or_spam: Boolean(extractedRaw.is_prank_or_spam),
-      confidence:
-        typeof extractedRaw.confidence === "number"
-          ? Math.min(1, Math.max(0, extractedRaw.confidence))
-          : 0.75,
-    };
+    // Immediate strict Zod validation directly on raw Gemini Extractor JSON output
+    const extractedJson: unknown = JSON.parse((extRes.text ?? "{}").trim());
+    const extractedParsed = ExtractorOutputSchema.safeParse(extractedJson);
+    if (!extractedParsed.success) {
+      throw new Error(
+        `Extractor output failed immediate Zod validation: ${extractedParsed.error.issues[0]?.message ?? "invalid schema"}`
+      );
+    }
+    const extracted: ExtractorOutput = extractedParsed.data;
 
     trace.push({
       agent: "Extractor",
       version: getAgentPromptVersion("Extractor"),
       agent_ref: formatAgentRef("Extractor"),
       duration_ms: Math.max(1, Date.now() - t1),
-      summary: `Model ${activeModel} detected ${extracted.language}; location=${extracted.location ?? "null"}, people=${extracted.people_count ?? "null"}, confidence=${Math.round(extracted.confidence * 100)}%.`,
+      summary: `Model ${activeModel} passed strict Zod validation (${extracted.language}; location=${extracted.location ?? "null"}, people=${extracted.people_count ?? "null"}, confidence=${Math.round(extracted.confidence * 100)}%).`,
     });
 
-    // Agent 2: Prioritizer (Gemini structured JSON with deterministic safety fallback)
+    // Stage 2: Prioritizer (Gemini structured JSON with immediate Zod validation & deterministic fallback)
     const t2 = Date.now();
     let prioritized: PrioritizerOutput;
+    let prioritizerSource: "gemini" | "deterministic-fallback" = "gemini";
     try {
       const visionNote = visualSummary
         ? `\n\nVerified visual photo assessment (location NOT inferred from photo): ${visualSummary}`
@@ -372,13 +361,16 @@ export async function runFiveAgentPipeline(params: {
           }),
         9000
       );
-      const parsed = JSON.parse((prioRes.text ?? "{}").trim()) as PrioritizerOutput;
-      prioritized = {
-        urgency: parsed.urgency,
-        priority_score: Math.min(100, Math.max(0, Math.round(parsed.priority_score))),
-        reason: (parsed.reason || "Prioritized based on extracted distress signals.").slice(0, 310),
-      };
+      const prioJson: unknown = JSON.parse((prioRes.text ?? "{}").trim());
+      const prioParsed = PrioritizerOutputSchema.safeParse(prioJson);
+      if (!prioParsed.success) {
+        throw new Error(
+          `Prioritizer output failed immediate Zod validation: ${prioParsed.error.issues[0]?.message ?? "invalid schema"}`
+        );
+      }
+      prioritized = prioParsed.data;
     } catch {
+      prioritizerSource = "deterministic-fallback";
       prioritized = deterministicPrioritize(
         maskedMessage,
         extracted,
@@ -416,10 +408,10 @@ export async function runFiveAgentPipeline(params: {
       version: getAgentPromptVersion("Prioritizer"),
       agent_ref: formatAgentRef("Prioritizer"),
       duration_ms: Math.max(1, Date.now() - t2),
-      summary: `Assigned ${prioritized.urgency} (score ${prioritized.priority_score}/100).`,
+      summary: `Assigned ${prioritized.urgency} (score ${prioritized.priority_score}/100 via ${prioritizerSource}).`,
     });
 
-    // Agent 5 (Auditor) runs BEFORE Deduper so ungrounded hallucinated locations are scrubbed before merging
+    // Deterministic Auditor runs BEFORE Deduper so ungrounded locations are scrubbed before merging
     const t5 = Date.now();
     const audited = runAuditor({
       maskedMessage,
@@ -429,12 +421,17 @@ export async function runFiveAgentPipeline(params: {
       pipelineMode: "gemini-multi-agent",
     });
 
-    // Agent 3: Deduper (strictly location-gated on audited location)
+    // Deterministic Deduper (spatial Haversine <= 1.5 km & 90-minute gate on audited coordinates)
     const t3 = Date.now();
+    const auditedCoords = audited.cleaned.location
+      ? resolveKnownCoordinates(audited.cleaned.location)
+      : null;
     const dedupe = evaluateDuplicateMerge(
       {
         location: audited.cleaned.location,
         location_evidence: audited.cleaned.location_evidence,
+        lat: auditedCoords?.lat ?? null,
+        lng: auditedCoords?.lng ?? null,
         resources_needed: audited.cleaned.resources_needed,
         headline: audited.cleaned.headline,
         is_prank_or_spam: audited.cleaned.is_prank_or_spam,
@@ -449,7 +446,7 @@ export async function runFiveAgentPipeline(params: {
       summary: dedupe.reason,
     });
 
-    // Agent 4: Planner (suggestion-only resource ranking)
+    // Deterministic Planner (suggestion-only resource ranking)
     const t4 = Date.now();
     const suggested_resources = buildSuggestedResources(
       audited.cleaned,
@@ -464,16 +461,21 @@ export async function runFiveAgentPipeline(params: {
       summary: `Ranked ${suggested_resources.length} resource suggestion(s) (human approval required).`,
     });
 
+    const safetyGuardNote = audited.life_safety_floor_applied
+      ? " Deterministic life-safety floor enforced."
+      : audited.suspicion_ceiling_applied
+        ? " Suspicion ceiling applied (no independent danger evidence)."
+        : "";
     trace.push({
       agent: "Auditor",
       version: getAgentPromptVersion("Auditor"),
       agent_ref: formatAgentRef("Auditor"),
       duration_ms: Math.max(1, Date.now() - t5),
       summary: audited.hallucination_detected
-        ? `Hallucination caught & scrubbed (${audited.scrubbed_fields.join(", ")}). Routed to verification.`
+        ? `Ungrounded claim scrubbed (${audited.scrubbed_fields.join(", ")}).${safetyGuardNote} Routed to verification.`
         : audited.needs_human_verification
-          ? `Grounding verified. Flagged for operator review: ${audited.verification_reasons[0]}.`
-          : "All extracted fields grounded verbatim in citizen message.",
+          ? `Strict verbatim grounding verified.${safetyGuardNote} Flagged for operator review: ${audited.verification_reasons[0]}.`
+          : `All extracted fields grounded verbatim in citizen message.${safetyGuardNote}`,
     });
 
     const validated = ExtractedIncidentSchema.parse({
@@ -542,10 +544,15 @@ export async function runFiveAgentPipeline(params: {
       });
     }
 
+    const catchFbCoords = fallbackResult.location
+      ? resolveKnownCoordinates(fallbackResult.location)
+      : null;
     const dedupe = evaluateDuplicateMerge(
       {
         location: fallbackResult.location,
         location_evidence: fallbackResult.location_evidence,
+        lat: catchFbCoords?.lat ?? null,
+        lng: catchFbCoords?.lng ?? null,
         resources_needed: fallbackResult.resources_needed,
         headline: fallbackResult.headline,
         is_prank_or_spam: fallbackResult.is_prank_or_spam,

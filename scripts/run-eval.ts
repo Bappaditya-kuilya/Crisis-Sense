@@ -28,6 +28,12 @@ async function main() {
   console.table([
     { Metric: "Dataset Split", Value: summary.split ?? split },
     { Metric: "Model / Engine", Value: summary.model_used ?? mode },
+    {
+      Metric: "Prompt Release & Guardrails",
+      Value: summary.benchmark_config
+        ? `${summary.benchmark_config.prompt_release} | verbatim=${summary.benchmark_config.strict_verbatim_grounding} | floor=${summary.benchmark_config.life_safety_floor} | dedupe=${summary.benchmark_config.dedupe_window_minutes}m/${summary.benchmark_config.dedupe_max_distance_km}km`
+        : "n/a",
+    },
     { Metric: "Total Labelled Cases", Value: summary.total_cases },
     { Metric: "Live AI / Fallback Cases", Value: `${summary.live_ai_cases ?? 0} live / ${summary.fallback_cases ?? 0} fallback` },
     { Metric: "Strict Urgency Accuracy", Value: `${summary.urgency_accuracy_pct}%` },

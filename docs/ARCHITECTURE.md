@@ -18,15 +18,15 @@ flowchart LR
     Routes["4 Domain Routers: healthAndEval - triage - operations - chatAndMaps"]
   end
 
-  subgraph AI["Server-Only AI & Safety Core (Prompt Registry v2.2.0)"]
-    Triage["7-Stage Zero-Hallucination Triage<br/>Guard -> Vision -> Extract -> Prioritize -> Auditor -> Deduper -> Planner"]
+  subgraph AI["Server-Only Hybrid Pipeline & Safety Core (Prompt Registry v2.3.0)"]
+    Triage["7-Stage Hybrid Triage Pipeline<br/>Guard -> Vision -> Extract+Zod -> Prioritize+Zod -> Auditor -> Haversine Deduper -> Planner"]
     Gazetteer["Local Gazetteer Only (src/server/geoGazetteer.ts)<br/>EN/HI/BN Native Scripts + Edit-Distance-1 Match - Unknown Stays Null"]
     Resilience["Circuit Breaker + Bounded LRU Cache<br/>+ Native EN/HI/BN Deterministic Offline Fallback"]
     CmdChat["CommandChat & Maps Grounding<br/>GEMINI_MODEL (default gemini-4-hydrogen)"]
   end
 
   subgraph Storage["Persistence & Telemetry"]
-    SQLite["SQLite WAL Modular Repos<br/>incidentsRepo - operationsRepo - /tmp Fallback"]
+    SQLite["SQLite WAL Atomic Repos<br/>incidentsRepo - operationsRepo - /tmp Fallback"]
     Firestore["Optional Cloud Firestore<br/>Public Web Config Only - Operator Audit Sync"]
     OpenMeteo["Open-Meteo Coastal Weather Proxy"]
   end
@@ -43,7 +43,9 @@ flowchart LR
   Client -.->|"Optional Operator Sign-In"| Firestore
 ```
 
-## 2. 7-Stage Zero-Hallucination Triage Sequence
+## 2. 7-Stage Hybrid Triage & Safety Sequence
+
+CrisisSense separates probabilistic LLM stages (`Vision`, `Extractor`, `Prioritizer`) from five deterministic TypeScript safety and operations modules (`SecurityGuard`, `Auditor`, `Deduper`, `Planner`, `Fallback`), enforcing immediate Zod validation right after every LLM response.
 
 ```mermaid
 sequenceDiagram
@@ -52,10 +54,10 @@ sequenceDiagram
   participant E as Express API
   participant G as 1. SecurityGuard@v2.2.0
   participant V as 2. Vision@v2.0.0
-  participant X as 3. Extractor@v2.0.0
-  participant P as 4. Prioritizer@v2.2.0
-  participant A as 5. Auditor@v2.2.0
-  participant D as 6. Deduper@v2.2.0
+  participant X as 3. Extractor@v2.3.0
+  participant P as 4. Prioritizer@v2.3.0
+  participant A as 5. Auditor@v2.3.0
+  participant D as 6. Deduper@v2.3.0
   participant PL as 7. Planner@v2.0.0
   participant DB as SQLite WAL + SSE Bus
 
@@ -67,17 +69,17 @@ sequenceDiagram
     E->>V: Inspect flood and injury visual hazards (location guessing forbidden)
     V-->>E: visual_hazard_summary
   end
-  E->>X: Extract strict JSON (language, location + evidence, people, injuries, needs)
-  alt Gemini Available and Circuit Closed
-    X-->>E: Structured extraction via GEMINI_MODEL (default gemini-4-hydrogen)
-  else Quota 429 / Timeout / Circuit Open / Offline
+  E->>X: Extract JSON and run immediate ExtractorOutputSchema Zod validation
+  alt Gemini Available, Circuit Closed, and Zod Valid
+    X-->>E: Validated structured extraction via GEMINI_MODEL
+  else Quota 429 / Timeout / Invalid JSON / Circuit Open / Offline
     X-->>E: Native EN/HI/BN deterministic offline rule-engine fallback
   end
-  E->>P: Score 0-100 (P0 Critical to P3 Low) with plain-language reason and negation/landmark guards
-  E->>A: Verify verbatim location, Indic/ASCII headcount grounding, clinical injury and resource evidence, local gazetteer coords only
-  E->>D: Compare against open active clusters (typo/cross-script aware; refuse unlocated, cross-hazard, resolved, or rejected merges)
+  E->>P: Score 0-100 (P0 Critical to P3 Low) with immediate PrioritizerOutputSchema Zod validation
+  E->>A: Verify strict verbatim evidence spans, Indic/ASCII headcount, clinical injuries, life-safety floor vs suspicion ceiling
+  E->>D: Compare verified coordinates (Haversine <= 1.5 km, 90-minute window) and refuse unlocated, cross-hazard, resolved, or rejected merges
   E->>PL: Rank suggestion-only response teams (suggestion_only=true, operator_approved=false)
-  E->>DB: Persist cluster, masked raw_message, agent@version trace and publish SSE alert
+  E->>DB: Atomic SQLite transaction (cluster, masked raw_message, stage@version trace) and publish SSE alert
   DB-->>C: HTTP 201 (Ranked Cluster, Updated Stats, TwiML Receipt if SMS)
 ```
 
@@ -105,7 +107,7 @@ flowchart TD
   Outbox["Offline Handset Outbox (localStorage)<br/>Queues unsent SMS with offline_queued_at timestamp"]
   Flush["Restore Signal and Deliver All<br/>(Auto-restores Online state and flushes FIFO)"]
   Webhook["POST /api/webhooks/twilio-sms<br/>Accepts JSON and application/x-www-form-urlencoded"]
-  Pipeline["7-Stage Triage Pipeline<br/>Persists as SMS channel - Masks sender PII - Withholds unlocated SMS from map"]
+  Pipeline["7-Stage Hybrid Triage Pipeline<br/>Persists as SMS channel - Masks sender PII - Withholds unlocated SMS from map"]
   SSE["Real-Time SSE Alert to Control Room Queue"]
   TwiML["XML-Escaped TwiML Auto-Reply Receipt<br/>SIMULATED SMS Ref ID, Priority and Helplines 112 / 1070 / 108"]
 
@@ -153,7 +155,7 @@ erDiagram
     TEXT headline
     TEXT language
     TEXT location "Nullable - unknown stays null"
-    TEXT location_evidence "Verbatim substring proof"
+    TEXT location_evidence "Strict verbatim substring span"
     REAL lat "Nullable - local gazetteer only"
     REAL lng "Nullable - local gazetteer only"
     INTEGER location_verified "0 or 1"
@@ -167,7 +169,7 @@ erDiagram
     INTEGER report_count
     INTEGER plan_approved "0 or 1 - never auto-dispatched"
     TEXT suggested_resources_json
-    TEXT audit_json "Includes agent@version trace"
+    TEXT audit_json "Includes stage@version trace"
     TEXT created_at
     TEXT updated_at
   }
@@ -192,16 +194,16 @@ erDiagram
   }
 ```
 
-## 7. Prompt Registry (`v2.1.0`) — Active & Deprecated Versions
+## 7. Prompt Registry (`v2.3.0`) — Active & Deprecated Versions
 
 Exposed live via `GET /api/health` (`prompt_registry`) and rendered in the **Trust & Eval** panel (`TrustAnalyticsView.tsx`):
 
-| Agent Module | Active Version | Deprecated Versions | Source Module | Key Guardrail |
-|---|---:|---|---|---|
-| `SecurityGuard` | `v2.1.0` | `v1.0.0`, `v2.0.0` | `src/server/security.ts` | EN/HI/BN injection corpus (24/24 blocked), role-spoof & `confidence:1` override blocking, PII/PAN redaction, 4-pass XSS stripping. |
-| `VisionHazardInspector` | `v2.0.0` | `v1.0.0` | `src/server/orchestrator.ts` | Inspects field photos for physical hazards only; strictly forbidden from guessing geographic location. |
-| `Extractor` | `v2.0.0` | `v1.0.0` | `src/server/prompts/v1/extractor.ts` | Strict Zod JSON extraction; verbatim `location_evidence` required; Banglish/Hinglish idiom coverage. |
-| `Prioritizer` | `v2.0.0` | `v1.0.0` | `src/server/prompts/v1/prioritizer.ts` | P0–P3 scoring rubric with plain-language reason on every card; caps pranks & injections at `Low`. |
-| `Auditor` | `v2.1.0` | `v1.0.0`, `v2.0.0` | `src/server/prompts/v1/auditor.ts` | Verbatim location substring gate, local gazetteer-only coordinates (edit-distance-1 typo tolerant), numeric headcount grounding (strips water depth, gate/ward/NH numbers, clock times; uses range upper bound). |
-| `Deduper` | `v2.0.0` | `v1.0.0` | `src/server/prompts/v1/deduper.ts` | Hard refusal to merge unlocated reports, cross-hazard incidents, or zero-token-overlap towns (0 / 3,000 unsafe merges). |
-| `Planner` | `v2.0.0` | `v1.0.0` | `src/server/prompts/v1/planner.ts` | Ranks NDRF boats, trauma ambulances, and relief shelters with hard schema lock `suggestion_only: true`. |
+| Stage Module | Type | Active Version | Deprecated Versions | Source Module | Key Guardrail |
+|---|---|---:|---|---|---|
+| `SecurityGuard` | Deterministic | `v2.2.0` | `v1.0.0`, `v2.0.0`, `v2.1.0` | `src/server/security.ts` | Unicode NFKC homoglyph normalization, EN/HI/BN injection corpus (24/24+ blocked), role-spoof & `confidence:1` override blocking, Phone/Indic-digit/UPI/IFSC/PAN/Aadhaar/Passport redaction, 4-pass XSS stripping. |
+| `VisionHazardInspector` | Gemini LLM (optional) | `v2.0.0` | `v1.0.0` | `src/server/orchestrator.ts` | Inspects field photos for physical hazards only; strictly forbidden from guessing geographic location. |
+| `Extractor` | Gemini LLM + Zod | `v2.3.0` | `v1.0.0`, `v2.0.0` | `src/server/prompts/v1/extractor.ts` | Immediate post-LLM `ExtractorOutputSchema` Zod validation; verbatim `location_evidence` required; EN/HI/BN & Banglish/Hinglish idiom coverage. |
+| `Prioritizer` | Gemini LLM + Deterministic | `v2.3.0` | `v1.0.0`, `v2.0.0`, `v2.2.0` | `src/server/prompts/v1/prioritizer.ts` | Immediate `PrioritizerOutputSchema` Zod validation with deterministic fallback, negated-injury guard, Hospital-Road landmark disambiguation, and plain-language reason on every card. |
+| `Auditor` | Deterministic | `v2.3.0` | `v1.0.0`, `v2.0.0`, `v2.1.0`, `v2.2.0` | `src/server/prompts/v1/auditor.ts` | Strict verbatim evidence spans (zero fuzzy token-overlap loophole), independent deterministic life-safety floor vs suspicion ceiling, local EN/HI/BN gazetteer-only coordinates, Indic/ASCII headcount & clinical injury/resource checks. |
+| `Deduper` | Deterministic | `v2.3.0` | `v1.0.0`, `v2.0.0`, `v2.2.0` | `src/server/prompts/v1/deduper.ts` | Verified-coordinate Haversine spatial gate (`<= 1.5 km`) & tight `90 min` window; hard refusal to merge unlocated, unverified-coordinate, cross-hazard, resolved, or rejected clusters (0 / 3,000 unsafe merges). |
+| `Planner` | Deterministic | `v2.0.0` | `v1.0.0` | `src/server/prompts/v1/planner.ts` | Ranks NDRF boats, trauma ambulances, and relief shelters with hard schema lock `suggestion_only: true`. |

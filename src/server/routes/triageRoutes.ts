@@ -34,6 +34,8 @@ function buildDedupeCandidates() {
     id: c.id,
     location: c.location,
     location_evidence: c.location_evidence,
+    lat: c.location_verified ? c.lat : null,
+    lng: c.location_verified ? c.lng : null,
     resources_needed: c.resources_needed,
     headline: c.headline,
     created_at: c.created_at,

@@ -1,9 +1,16 @@
 import { Type } from "@google/genai";
-import type { Urgency } from "../../../types/incident.ts";
+import { z } from "zod";
+import { UrgencySchema, type Urgency } from "../../../types/incident.ts";
 import type { ExtractorOutput } from "./extractor.ts";
 import { wrapUntrustedMessage } from "../../security.ts";
 
-export const PROMPT_VERSION = "v2.2.0";
+export const PROMPT_VERSION = "v2.3.0";
+
+export const PrioritizerOutputSchema = z.object({
+  urgency: UrgencySchema,
+  priority_score: z.number().int().min(0).max(100),
+  reason: z.string().trim().min(5).max(320),
+});
 
 export interface PrioritizerOutput {
   urgency: Urgency;
@@ -11,7 +18,7 @@ export interface PrioritizerOutput {
   reason: string;
 }
 
-export const PRIORITIZER_SYSTEM_INSTRUCTION = `You are Agent 2 (Prioritizer) of CrisisSense.
+export const PRIORITIZER_SYSTEM_INSTRUCTION = `You are the Prioritization stage of CrisisSense.
 Assign an emergency urgency tier, numeric priority_score (0-100), and a concise, plain-language reason (1-2 sentences) citing exact citizen signals.
 
 SCORING RUBRIC:

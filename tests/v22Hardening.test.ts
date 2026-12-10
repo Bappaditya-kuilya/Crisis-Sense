@@ -258,8 +258,8 @@ describe("v2.2.0 Multilingual Fallback, Grounding, Deduplication, Security & Rea
           version: string;
           prompt_version: string;
         };
-        assert.equal(healthJson.version, "2.2.0");
-        assert.equal(healthJson.prompt_version, "v2.2.0");
+        assert.equal(healthJson.version, "2.3.0");
+        assert.equal(healthJson.prompt_version, "v2.3.0");
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
       }

@@ -1,11 +1,19 @@
 import { levenshteinDistance, resolveKnownCoordinates } from "../../geoGazetteer.ts";
 
-export const PROMPT_VERSION = "v2.2.0";
+export const PROMPT_VERSION = "v2.3.0";
+
+/** Tight 90-minute temporal deduplication window (replaces legacy 6-hour window). */
+export const MAX_DEDUPE_WINDOW_MS = 90 * 60 * 1000;
+
+/** Strict spatial Haversine merge radius in kilometers. */
+export const MAX_DEDUPE_DISTANCE_KM = 1.5;
 
 export interface DedupeCandidate {
   id: string;
   location: string | null;
   location_evidence: string | null;
+  lat?: number | null;
+  lng?: number | null;
   resources_needed: string[];
   headline: string;
   created_at: string;
@@ -18,7 +26,9 @@ export interface DedupeMatchSignals {
   resource_overlap: number;
   hazard_category: string;
   same_canonical_place: boolean;
+  distance_km: number;
   time_delta_minutes: number;
+  window_limit_minutes: number;
 }
 
 export interface DedupeDecision {
@@ -52,6 +62,54 @@ const STOP_WORDS = new Set([
   "to",
   "with",
 ]);
+
+/**
+ * Computes great-circle Haversine distance in kilometers between two WGS84 coordinates.
+ */
+export function haversineDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function resolveVerifiedCoordinates(input: {
+  location: string | null;
+  lat?: number | null;
+  lng?: number | null;
+}): { lat: number; lng: number; canonical: string | null } | null {
+  const gaz = input.location ? resolveKnownCoordinates(input.location) : null;
+  if (
+    typeof input.lat === "number" &&
+    Number.isFinite(input.lat) &&
+    typeof input.lng === "number" &&
+    Number.isFinite(input.lng)
+  ) {
+    return {
+      lat: input.lat,
+      lng: input.lng,
+      canonical: gaz?.canonical ?? null,
+    };
+  }
+  if (gaz) {
+    return {
+      lat: gaz.lat,
+      lng: gaz.lng,
+      canonical: gaz.canonical,
+    };
+  }
+  return null;
+}
 
 /**
  * HARD-CODED NON-NEGOTIABLE SAFETY GATE:
@@ -144,6 +202,8 @@ export function evaluateDuplicateMerge(
   incoming: {
     location: string | null;
     location_evidence: string | null;
+    lat?: number | null;
+    lng?: number | null;
     resources_needed: string[];
     headline: string;
     is_prank_or_spam?: boolean;
@@ -169,17 +229,28 @@ export function evaluateDuplicateMerge(
     };
   }
 
+  const incomingCoords = resolveVerifiedCoordinates(incoming);
+  if (!incomingCoords) {
+    return {
+      should_merge: false,
+      target_cluster_id: null,
+      similarity: 0,
+      reason:
+        "Spatial safety gate: incoming location lacks verified gazetteer/GPS coordinates; kept as separate cluster.",
+    };
+  }
+
   const incomingTokens = tokenize(incoming.location);
-  const incomingCanonical = resolveKnownCoordinates(incoming.location)?.canonical ?? null;
+  const incomingCanonical = incomingCoords.canonical;
   const incomingHazard = hazardCategory(incoming.headline, incoming.resources_needed);
   const incomingResources = new Set(incoming.resources_needed.map((r) => r.toLowerCase().trim()));
-  const sixHoursMs = 6 * 60 * 60 * 1000;
+  const windowLimitMinutes = Math.round(MAX_DEDUPE_WINDOW_MS / 60000);
 
   let bestMatch: DedupeDecision = {
     should_merge: false,
     target_cluster_id: null,
     similarity: 0,
-    reason: "No matching active incident cluster within 6-hour location window.",
+    reason: `No matching active incident cluster within ${MAX_DEDUPE_DISTANCE_KM} km and ${windowLimitMinutes}-minute spatial-temporal window.`,
   };
 
   for (const existing of existingClusters) {
@@ -190,14 +261,30 @@ export function evaluateDuplicateMerge(
     }
     if (!canAttemptDuplicateMerge(incoming, existing)) continue;
 
+    // Hard temporal gate: strict 90-minute window
     const existingTs = Date.parse(existing.created_at);
     const deltaMs = !Number.isNaN(existingTs) ? Math.abs(nowMs - existingTs) : 0;
-    if (!Number.isNaN(existingTs) && deltaMs > sixHoursMs) {
+    if (!Number.isNaN(existingTs) && deltaMs > MAX_DEDUPE_WINDOW_MS) {
+      continue;
+    }
+
+    // Hard spatial gate: verified coordinates on both sides & Haversine distance <= 1.5 km
+    const existingCoords = resolveVerifiedCoordinates(existing);
+    if (!existingCoords) {
+      continue;
+    }
+    const distanceKm = haversineDistanceKm(
+      incomingCoords.lat,
+      incomingCoords.lng,
+      existingCoords.lat,
+      existingCoords.lng
+    );
+    if (distanceKm > MAX_DEDUPE_DISTANCE_KM) {
       continue;
     }
 
     const existingTokens = tokenize(existing.location!);
-    const existingCanonical = resolveKnownCoordinates(existing.location)?.canonical ?? null;
+    const existingCanonical = existingCoords.canonical;
     const existingHazard = hazardCategory(existing.headline, existing.resources_needed);
     const existingResources = new Set(existing.resources_needed.map((r) => r.toLowerCase().trim()));
 
@@ -214,26 +301,26 @@ export function evaluateDuplicateMerge(
     const sameCanonical =
       Boolean(incomingCanonical && existingCanonical && incomingCanonical === existingCanonical);
     const crossScriptCanonical =
-      sameCanonical && (hasIndicScript(incoming.location) !== hasIndicScript(existing.location!));
+      sameCanonical && hasIndicScript(incoming.location) !== hasIndicScript(existing.location!);
 
-    // Prevent coarse-gazetteer cross-town merges (e.g. Egra vs Ramnagar) when ASCII tokens share 0 overlap
+    // Prevent merging distinct named landmarks that happen to fall within 1.5 km when ASCII tokens share 0 overlap
     if (tokenSim === 0 && !crossScriptCanonical) {
       continue;
     }
 
-    // Weighted multi-signal scoring: location match + hazard compatibility + resource overlap + recency
+    // Weighted multi-signal scoring: spatial proximity + location text + hazard + resource overlap + 90m recency
     let locScore = tokenSim;
     if (sameCanonical && (tokenSim >= 0.25 || crossScriptCanonical)) {
       locScore = Math.max(locScore, 0.86);
     }
-
+    const spatialFactor = Math.max(0.75, 1 - (distanceKm / MAX_DEDUPE_DISTANCE_KM) * 0.25);
     const resourceOverlap = jaccardSet(incomingResources, existingResources);
-    const recencyFactor = Math.max(0.85, 1 - (deltaMs / sixHoursMs) * 0.15);
+    const recencyFactor = Math.max(0.85, 1 - (deltaMs / MAX_DEDUPE_WINDOW_MS) * 0.15);
     const hazardBoost = incomingHazard === existingHazard ? 0.14 : 0;
     const resourceBoost = resourceOverlap * 0.08;
     const combinedSim = Math.min(
       1,
-      (locScore * 0.78 + hazardBoost + resourceBoost) * recencyFactor
+      (locScore * 0.78 + hazardBoost + resourceBoost) * spatialFactor * recencyFactor
     );
 
     const qualifies =
@@ -242,17 +329,20 @@ export function evaluateDuplicateMerge(
 
     if (qualifies && combinedSim > bestMatch.similarity) {
       const timeDeltaMin = Math.round(deltaMs / 60000);
+      const roundedDist = Number(distanceKm.toFixed(2));
       bestMatch = {
         should_merge: true,
         target_cluster_id: existing.id,
         similarity: Number(combinedSim.toFixed(2)),
-        reason: `Merged with active incident at "${existing.location}" (location-verified similarity ${(combinedSim * 100).toFixed(0)}%, hazard=${incomingHazard}, Δt=${timeDeltaMin}m).`,
+        reason: `Merged with active incident at "${existing.location}" (verified spatial distance ${roundedDist} km <= ${MAX_DEDUPE_DISTANCE_KM} km, similarity ${(combinedSim * 100).toFixed(0)}%, hazard=${incomingHazard}, Δt=${timeDeltaMin}m/${windowLimitMinutes}m).`,
         signals: {
           location_score: Number(locScore.toFixed(2)),
           resource_overlap: Number(resourceOverlap.toFixed(2)),
           hazard_category: incomingHazard,
           same_canonical_place: sameCanonical,
+          distance_km: roundedDist,
           time_delta_minutes: timeDeltaMin,
+          window_limit_minutes: windowLimitMinutes,
         },
       };
     }

@@ -192,6 +192,14 @@ export interface EvalBenchmarkSummary {
   mode: "gemini" | "fallback";
   split?: "dev" | "heldout" | "all";
   model_used?: string;
+  benchmark_config?: {
+    model_id: string;
+    prompt_release: string;
+    strict_verbatim_grounding: boolean;
+    life_safety_floor: boolean;
+    dedupe_window_minutes: number;
+    dedupe_max_distance_km: number;
+  };
   total_cases: number;
   live_ai_cases?: number;
   fallback_cases?: number;

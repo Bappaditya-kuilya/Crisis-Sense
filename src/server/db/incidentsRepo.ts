@@ -554,14 +554,15 @@ export function approveResourcePlan(params: {
 
 export function resetIncidentsToSeed(): IncidentCluster[] {
   const db = getDb();
-  db.exec(`
-    DELETE FROM operator_actions;
-    DELETE FROM raw_messages;
-    DELETE FROM incident_clusters;
-    DELETE FROM intake_events;
-  `);
-  seedInitialIncidentsIfEmpty(db);
-  seedIntakeEventsIfEmpty(db);
+  const tx = db.transaction(() => {
+    db.prepare("DELETE FROM operator_actions").run();
+    db.prepare("DELETE FROM raw_messages").run();
+    db.prepare("DELETE FROM incident_clusters").run();
+    db.prepare("DELETE FROM intake_events").run();
+    seedInitialIncidentsIfEmpty(db);
+    seedIntakeEventsIfEmpty(db);
+  });
+  tx();
   return listIncidentClusters();
 }
 

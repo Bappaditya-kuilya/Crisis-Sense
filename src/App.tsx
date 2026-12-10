@@ -966,7 +966,7 @@ export default function App() {
                 onToggleForceFallback={() => setForceFallback((v) => !v)}
                 geminiConnected={geminiConnected}
                 activeModel={health?.active_model}
-                promptVersion={health?.prompt_version ?? "v2.2.0"}
+                promptVersion={health?.prompt_version ?? "v2.3.0"}
                 onResetDemo={handleResetDemo}
                 onExportCsv={() => exportIncidentsCsv(clusters)}
                 operatorUser={operatorUser}

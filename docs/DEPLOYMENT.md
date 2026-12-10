@@ -50,7 +50,7 @@ gcloud run deploy crisissense \
 ## 4. Operational Readiness, Probes & Graceful Shutdown
 
 - **Readiness Probe (`GET /api/ready`):** Executes a live `SELECT 1` SQLite connectivity check and returns `200 { status: "ready", db: "ok", uptime_s, realtime_clients }` (or `503` if storage is unavailable).
-- **Liveness & Pipeline Status (`GET /api/health`):** Returns Prompt Registry (`v2.2.0`), active Gemini models, circuit-breaker snapshot, and LRU cache telemetry.
+- **Liveness & Pipeline Status (`GET /api/health`):** Returns Prompt Registry (`v2.3.0`), active Gemini models, circuit-breaker snapshot, and LRU cache telemetry.
 - **Container Healthcheck:** `Dockerfile` runs a built-in `HEALTHCHECK` against `http://127.0.0.1:${PORT}/api/ready` every 30s as non-root `USER node`.
 - **PII-Free Structured Request Logging & Correlation IDs:** Every request receives an `X-Request-Id` header and emits single-line JSON metadata (`ts`, `level`, `request_id`, `method`, `path`, `status`, `duration_ms`) without logging request bodies, query strings, or citizen PII.
 - **Graceful Shutdown:** `SIGTERM` and `SIGINT` handlers drain active SSE clients (`realtimeBus.closeAll()`), close the HTTP listener, and checkpoint/close the SQLite WAL cleanly (`closeDb()`).

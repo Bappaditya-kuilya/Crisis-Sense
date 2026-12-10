@@ -9,7 +9,12 @@ import type {
 import { getGeminiModel } from "./geminiClient.ts";
 import { geminiCircuitBreaker } from "./circuitBreaker.ts";
 import { runFiveAgentPipeline } from "./orchestrator.ts";
-import { evaluateDuplicateMerge } from "./prompts/v1/deduper.ts";
+import {
+  evaluateDuplicateMerge,
+  MAX_DEDUPE_DISTANCE_KM,
+  MAX_DEDUPE_WINDOW_MS,
+} from "./prompts/v1/deduper.ts";
+import { ACTIVE_PROMPT_RELEASE } from "./prompts/registry.ts";
 
 export type EvalSplit = "dev" | "heldout" | "all";
 
@@ -350,11 +355,21 @@ export async function runLabelledBenchmark(
     total: v.total,
   }));
 
+  const modelUsed = mode === "gemini" ? getGeminiModel() : "deterministic-fallback";
+
   return {
     run_at: new Date().toISOString(),
     mode,
     split,
-    model_used: mode === "gemini" ? getGeminiModel() : "deterministic-fallback",
+    model_used: modelUsed,
+    benchmark_config: {
+      model_id: modelUsed,
+      prompt_release: ACTIVE_PROMPT_RELEASE,
+      strict_verbatim_grounding: true,
+      life_safety_floor: true,
+      dedupe_window_minutes: Math.round(MAX_DEDUPE_WINDOW_MS / 60000),
+      dedupe_max_distance_km: MAX_DEDUPE_DISTANCE_KM,
+    },
     total_cases: total,
     live_ai_cases: liveAiCases,
     fallback_cases: fallbackCases,

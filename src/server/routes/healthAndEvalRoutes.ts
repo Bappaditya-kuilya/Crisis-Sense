@@ -45,7 +45,7 @@ export function createHealthAndEvalRouter({
     res.json({
       status: "ok",
       brand: "CrisisSense",
-      version: "2.2.0",
+      version: "2.3.0",
       prompt_version: ACTIVE_PROMPT_RELEASE,
       legacy_prompt_version: PROMPT_VERSION,
       prompt_registry: PROMPT_REGISTRY,
