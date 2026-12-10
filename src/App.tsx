@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import type { SimulateNightMessage, Urgency } from "./types/incident";
 import { downloadSitRepMarkdown, exportIncidentsCsv, fetchCommandSitRep } from "./lib/api";

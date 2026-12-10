@@ -1,4 +1,3 @@
-import React from "react";
 import type { IncidentCluster, QueueStats, SimulateNightMessage } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";
 import { IntakeWorkbench } from "./IntakeWorkbench";

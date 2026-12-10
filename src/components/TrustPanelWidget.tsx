@@ -1,4 +1,3 @@
-import React from "react";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip } from "recharts";
 import type { EvalBenchmarkSummary } from "../types/incident";

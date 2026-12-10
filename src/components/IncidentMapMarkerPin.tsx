@@ -1,4 +1,3 @@
-import React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Urgency } from "../types/incident";
 import {

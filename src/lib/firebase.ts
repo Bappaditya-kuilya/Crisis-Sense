@@ -168,7 +168,6 @@ export async function syncAdvisoryToCloud(advisory: PublicAdvisory): Promise<voi
   if (!user || !user.emailVerified) return;
 
   const docId = sanitizeDocId(advisory.id);
-  const path = `advisories/${docId}`;
   try {
     await setDoc(doc(db, "advisories", docId), {
       targetBlock: advisory.target_block.slice(0, 80),
@@ -182,7 +181,7 @@ export async function syncAdvisoryToCloud(advisory: PublicAdvisory): Promise<voi
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.WRITE, `advisories/${docId}`);
   }
 }
 
@@ -194,7 +193,6 @@ export async function syncAdvisoryToggleToCloud(
   if (!user || !user.emailVerified) return;
 
   const docId = sanitizeDocId(advisoryId);
-  const path = `advisories/${docId}`;
   try {
     await updateDoc(doc(db, "advisories", docId), {
       active: Boolean(active),

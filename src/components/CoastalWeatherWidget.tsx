@@ -1,4 +1,3 @@
-import React from "react";
 import { CloudRain, Gauge, RefreshCw, Thermometer, Wind } from "lucide-react";
 import type { CoastalWeatherSnapshot } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";

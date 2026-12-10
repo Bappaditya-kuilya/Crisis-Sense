@@ -2,21 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildIntakeRate24h, computeUrgencySharePct } from "../src/utils/intakeRate";
 
+// Buckets are computed in local time, so fixtures must be local-time based too.
+// Hardcoded Z timestamps made this test pass in UTC and fail in IST.
+const localIso = (day: number, hour: number, minute: number, second = 0): string =>
+  new Date(2026, 11, day, hour, minute, second).toISOString();
+
 test("produces exactly 24 hourly buckets and counts total + per-urgency events accurately", () => {
-  const nowMs = Date.parse("2026-12-08T15:35:00.000Z");
+  const nowMs = new Date(2026, 11, 8, 15, 35).getTime();
   const summary = buildIntakeRate24h(
     [
       // Current hour (15:00) -> 1 Critical, 1 Low
-      { received_at: "2026-12-08T15:10:00.000Z", urgency: "Critical" },
-      { received_at: "2026-12-08T15:25:00.000Z", urgency: "Low" },
+      { received_at: localIso(8, 15, 10), urgency: "Critical" },
+      { received_at: localIso(8, 15, 25), urgency: "Low" },
       // 2 hours ago (13:00) -> Peak (3 reports: 1 Critical, 1 High, 1 Medium)
-      { received_at: "2026-12-08T13:05:00.000Z", urgency: "High" },
-      { received_at: "2026-12-08T13:18:00.000Z", urgency: "Medium" },
-      { received_at: "2026-12-08T13:49:00.000Z", urgency: "Critical" },
+      { received_at: localIso(8, 13, 5), urgency: "High" },
+      { received_at: localIso(8, 13, 18), urgency: "Medium" },
+      { received_at: localIso(8, 13, 49), urgency: "Critical" },
       // 23 hours ago (oldest included bucket: 16:00 previous day) -> 1 Medium
-      { received_at: "2026-12-07T16:12:00.000Z", urgency: "Medium" },
+      { received_at: localIso(7, 16, 12), urgency: "Medium" },
       // 25 hours ago (excluded)
-      { received_at: "2026-12-07T14:59:59.000Z", urgency: "Critical" },
+      { received_at: localIso(7, 14, 59, 59), urgency: "Critical" },
       // Invalid timestamp (excluded safely)
       { received_at: "not-a-date", urgency: "High" },
     ],
@@ -57,7 +62,7 @@ test("produces exactly 24 hourly buckets and counts total + per-urgency events a
 });
 
 test("handles empty event list cleanly with 24 zero buckets and zero urgency totals", () => {
-  const nowMs = Date.parse("2026-12-08T15:00:00.000Z");
+  const nowMs = new Date(2026, 11, 8, 15).getTime();
   const summary = buildIntakeRate24h([], nowMs);
   assert.equal(summary.points.length, 24);
   assert.equal(summary.last24hTotal, 0);

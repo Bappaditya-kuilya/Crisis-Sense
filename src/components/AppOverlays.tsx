@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Radio, X } from "lucide-react";
 import type { IncidentCluster, SimulateNightMessage, Urgency } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";

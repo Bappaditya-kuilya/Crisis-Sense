@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import { useId } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,

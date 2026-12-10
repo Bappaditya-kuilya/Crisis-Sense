@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import { useRef } from "react";
 import { X } from "lucide-react";
 import type { SimulateNightMessage } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";
