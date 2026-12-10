@@ -38,7 +38,7 @@ test("Express API: /api/health returns CSP, hardened headers, no x-powered-by, a
 
     const body = await res.json();
     assert.equal(body.brand, "CrisisSense");
-    assert.equal(body.prompt_version, "v2.1.0");
+    assert.equal(body.prompt_version, "v2.2.0");
     assert.ok(body.active_model);
     assert.ok(body.prompt_registry);
     assert.ok(Array.isArray(body.prompt_registry.modules));

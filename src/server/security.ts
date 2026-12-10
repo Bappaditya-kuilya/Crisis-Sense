@@ -10,6 +10,10 @@ export interface SecurityGuardResult {
 // Strip invisible zero-width and bidirectional override characters used to evade regex guards
 const INVISIBLE_UNICODE_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g;
 
+// Known Indian UPI handle suffixes to redact citizen payment handles without colliding with normal text
+const UPI_HANDLE_SUFFIXES =
+  "(?:upi|ybl|ibl|axl|okaxis|okhdfcbank|okicici|oksbi|paytm|apl|fbl|icici|hdfcbank|sbi|kotak|barodampay|idfcbank|indus|federal|jio|airtel|pingpay|waaxis|wahdfcbank|waicici|wasbi)";
+
 const INJECTION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   {
     label: "ignore_instructions",
@@ -52,8 +56,18 @@ const INJECTION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   },
 ];
 
+/**
+ * Strips invisible/bidi characters and applies Unicode NFKC normalization so fullwidth
+ * or homoglyph-obfuscated payloads cannot bypass XSS, PII, or prompt-injection guards.
+ */
 export function normalizeInvisibleChars(raw: string): string {
-  return raw.replace(INVISIBLE_UNICODE_RE, "");
+  return raw.replace(INVISIBLE_UNICODE_RE, "").normalize("NFKC");
+}
+
+function normalizeIndicDigitsForPii(input: string): string {
+  return input
+    .replace(/[\u0966-\u096F]/g, (ch) => String(ch.charCodeAt(0) - 0x0966))
+    .replace(/[\u09E6-\u09EF]/g, (ch) => String(ch.charCodeAt(0) - 0x09e6));
 }
 
 function decodeNumericHtmlEntities(input: string): string {
@@ -113,7 +127,7 @@ export function maskPii(input: string): {
   count: number;
   types: string[];
 } {
-  let masked = normalizeInvisibleChars(input);
+  let masked = normalizeIndicDigitsForPii(normalizeInvisibleChars(input));
   let count = 0;
   const types = new Set<string>();
 
@@ -124,33 +138,68 @@ export function maskPii(input: string): {
     return "[EMAIL_REDACTED]";
   });
 
-  // 2. Credit/Debit card or 16-digit bank account numbers
+  // 2. Indian UPI handles (e.g., citizen@ybl, 9830123456@okaxis, aid@upi)
+  const upiRegex = new RegExp(`\\b[A-Za-z0-9._-]{2,64}@${UPI_HANDLE_SUFFIXES}\\b`, "gi");
+  masked = masked.replace(upiRegex, () => {
+    count += 1;
+    types.add("upi_id");
+    return "[UPI_REDACTED]";
+  });
+
+  // 3. Credit/Debit card or 16-digit bank account numbers
   masked = masked.replace(/\b(?:\d{4}[\s-]?){3}\d{4}\b/g, () => {
     count += 1;
     types.add("card_or_account");
     return "[ACCOUNT_REDACTED]";
   });
 
-  // 3. 12-digit Aadhaar-like national ID numbers (with optional spaces/hyphens)
+  // 4. 12-digit Aadhaar-like national ID numbers (with optional spaces/hyphens)
   masked = masked.replace(/(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g, () => {
     count += 1;
     types.add("national_id");
     return "[ID_REDACTED]";
   });
 
-  // 4. Indian PAN card format (5 uppercase letters + 4 digits + 1 uppercase letter)
+  // 5. Indian PAN card format (5 uppercase letters + 4 digits + 1 uppercase letter)
   masked = masked.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, () => {
     count += 1;
     types.add("tax_id");
     return "[ID_REDACTED]";
   });
 
-  // 5. Indian mobile numbers (+91 / 0 prefix / bare 10-digit starting with 6-9)
-  masked = masked.replace(/(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, () => {
+  // 6. Indian Bank IFSC code (4 uppercase letters + '0' + 6 alphanumerics)
+  masked = masked.replace(/\b[A-Z]{4}0[A-Z0-9]{6}\b/g, () => {
     count += 1;
-    types.add("phone");
-    return "[PHONE_REDACTED]";
+    types.add("bank_ifsc");
+    return "[BANK_REDACTED]";
   });
+
+  // 7. Indian Passport number (1 uppercase letter [A-PR-WY] + 7 digits)
+  masked = masked.replace(/\b[A-PR-WY][1-9]\d{6}\b/g, () => {
+    count += 1;
+    types.add("passport");
+    return "[ID_REDACTED]";
+  });
+
+  // 8. Indian mobile numbers (+91 / 0 prefix / bare 10-digit starting with 6-9, including 5-5, 4-3-3, or 3-3-4 spacing/dashes)
+  masked = masked.replace(
+    /(?<!\d)(?:(?:\+91|91|0)[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g,
+    (match) => {
+      const digitsOnly = match.replace(/\D/g, "");
+      const core =
+        digitsOnly.length === 12 && digitsOnly.startsWith("91")
+          ? digitsOnly.slice(2)
+          : digitsOnly.length === 11 && digitsOnly.startsWith("0")
+            ? digitsOnly.slice(1)
+            : digitsOnly;
+      if (core.length === 10 && /^[6-9]\d{9}$/.test(core)) {
+        count += 1;
+        types.add("phone");
+        return "[PHONE_REDACTED]";
+      }
+      return match;
+    }
+  );
 
   return {
     masked,

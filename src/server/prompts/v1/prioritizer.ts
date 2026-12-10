@@ -3,7 +3,7 @@ import type { Urgency } from "../../../types/incident.ts";
 import type { ExtractorOutput } from "./extractor.ts";
 import { wrapUntrustedMessage } from "../../security.ts";
 
-export const PROMPT_VERSION = "v1.0.0";
+export const PROMPT_VERSION = "v2.2.0";
 
 export interface PrioritizerOutput {
   urgency: Urgency;
@@ -49,7 +49,13 @@ export function deterministicPrioritize(
 ): PrioritizerOutput {
   const lower = maskedMessage.toLowerCase();
 
-  if (extracted.is_prank_or_spam || (injectionDetected && !/(trapped|atke|phase|bleeding|injured|hurt|jol|paani|ambulance|boat)/i.test(lower))) {
+  if (
+    extracted.is_prank_or_spam ||
+    (injectionDetected &&
+      !/(trapped|atke|phase|bleeding|injured|hurt|jol|paani|ambulance|boat|फंसे|आटके|আটকে|রক্ত|খুন|खून)/i.test(
+        lower
+      ))
+  ) {
     return {
       urgency: "Low",
       priority_score: 12,
@@ -59,23 +65,63 @@ export function deterministicPrioritize(
     };
   }
 
-  const hasExplicitNoInjury = /\b(no injur|nobody hurt|no one hurt|not injured|kono chot nei|koi chot nahi)\b/i.test(lower);
-  const hasSevereWater = /(gala obdi|gala tak|neck[-\s]?deep|chhat|roof|drowning|dub|entered.*house|ghar ke andar.*paani|barir niche.*jol|water.*inside|submerged|trapped|atke|phase|fase)/i.test(lower);
+  // Strip landmark phrases containing "Hospital More / Hospital Road" before checking medical distress
+  const textWithoutMedicalPlaceNames = lower.replace(
+    /\b(?:hospital\s+(?:more|road|chowk|gate|bus\s+stand|lane))\b/gi,
+    " [LANDMARK] "
+  );
+
+  const hasExplicitNoInjury =
+    /(?:\b(?:no\s+injur\w*|nobody\s+(?:is\s+)?(?:hurt|injured)|no\s+one\s+(?:is\s+)?(?:hurt|injured)|not\s+injured|no\s+casualties|kono\s+chot\s+nei|koi\s+chot\s+nahi)\b|कोई\s*(?:चोट|घायल)\s*नहीं|কোনো\s*চোট\s*নেই|কেউ\s*আহত\s*(?:নয়|নয়|হয়নি|হয়নি))/i.test(
+      lower
+    );
+
+  // Active rising/neck-deep water, entrapment, drowning, or collapse (excludes passive "stranded on rooftop" without rising water/entrapment)
+  const hasSevereWater =
+    /(?:gala\s+obdi|gala\s+tak|neck[-\s]?deep|chhat\s+tak\s+paani|roof\s+collaps|wall\s+collaps|drowning|dub\s+raha|dub\s+gaya|entered.*house|ghar\s+ke\s+andar.*paani|barir\s+niche.*jol|water\s+(?:rising|entering|inside)|submerged|trapped|\batke\b|\bphase\b|\bfase\b|गले\s*तक\s*पानी|घर\s*के\s*अंदर\s*पानी|डूब|फंसे|फँसे|গলা\s*অবধি\s*জল|বাড়ির\s*ভেতর\s*জল|ডুবে|আটকে)/i.test(
+      lower
+    );
+
   const hasInjury =
     !hasExplicitNoInjury &&
     (Boolean(extracted.injuries) ||
-      /(bleeding|rokto|khoon|unconscious|behosh|heart|chest pain|oxygen|fracture|head hurt|child injured|hurt|injured|chot|pregnant|labour)/i.test(
+      /(?:\b(?:bleeding|rokto|khoon|unconscious|behosh|heart|chest\s+pain|oxygen|fracture|head\s+hurt|child\s+injured|hurt|injured|chot|pregnant|labour|labor\s+pain|saans\s+lene)\b|चोट|घायल|खून|रक्त|बेहोश|सांस|गर्भवती|ऑक्सीजन|চোট|আহত|রক্ত|অজ্ঞান|শ্বাসকষ্ট|গর্ভবতী|অক্সিজেন)/i.test(
         lower
       ));
-  const hasLiveWire = /(live wire|electric wire|current in water|shock|transformer spark|bijli.*paani|bijli tar)/i.test(lower);
-  const hasVulnerable = /(child|bacche|baccha|baby|infant|elderly|buzurg|dadu|dida|old man|old woman|pregnant)/i.test(lower);
-  const hasStranded = /(stranded|stuck|atke|phase|fase|boat|nouka|naav|rescue)/i.test(lower);
-  const hasMedical = /(ambulance|hospital|doctor|insulin|medicine|dialysis)/i.test(lower);
-  const hasModerateHazard = /(fallen tree|tree fell|ped gir gaya|road block|traffic blocked|road debris|waterlogging|power cut|embankment erosion|embankment.*breach|wall crack|bridge)/i.test(lower);
-  const hasExplicitAllClear = /(already rescued|safe now|sab log surakshit|water receding|brishti komche|just checking|helpline number|weather update)/i.test(lower);
+
+  const hasLiveWire =
+    /(?:live\s+(?:high-voltage\s+)?wire|electric\s+wire|current\s+in\s+water|electrocution|transformer\s+spark|bijli.*paani|bijli\s+tar|sparks?\s+(?:flying|uthche)|बिजली\s*(?:का\s*)?तार|करंट|বিদ্যুৎ\s*তার|বিদ্যুতের\s*তার|স্পার্ক)/i.test(
+      lower
+    );
+
+  const hasVulnerable =
+    /(?:\b(?:child|children|bacche|baccha|baby|infant|elderly|buzurg|dadu|dida|old\s+man|old\s+woman|pregnant)\b|बच्चे|बच्चा|बुजुर्ग|गर्भवती|বাচ্চা|শিশু|বৃদ্ধ|দাদু|দিদা|গর্ভবতী)/i.test(
+      lower
+    );
+
+  const hasStranded =
+    /(?:\b(?:stranded|stuck|atke|phase|fase|boat|nouka|naav|rescue|evacuation\s+boat|terrace|rooftop)\b|फंसे|नाव|नौका|নৌকা|আটকে|উদ্ধার)/i.test(
+      lower
+    );
+
+  const hasMedical =
+    /(?:\b(?:ambulance|medical\s+evacuation|medical\s+aid|doctor|insulin|medicine|dialysis|oxygen|patient)\b|एम्बुलेंस|अस्पताल\s*ले|दवा|इंसुलिन|অ্যাম্বুলেন্স|ডাক্তার|ওষুধ|অক্সিজেন|রোগী)/i.test(
+      textWithoutMedicalPlaceNames
+    );
+
+  const hasModerateHazard =
+    /(?:fallen\s+tree|trees?\s+fallen|tree\s+fell|gach\s+pore|ped\s+gir|road\s+block|blocking.*road|traffic\s+(?:blocked|halted)|road\s+debris|debris\s+blocking|waterlogging|power\s+cut|power\s+out|embankment.*erosion|soil\s+erosion|embankment.*breach|road(?:\s+edge)?\s+cracked|wall\s+crack|pole\s+tilt|surge\s+hitting|5\s*ft\s+deep|পেড়|पेड़\s*गिर|सड़क\s*बंद|जलजमाव|बिजली\s*गुम|बिजली\s*नहीं|গাছ\s*পড়ে|রাস্তা\s*বন্ধ|জল\s*জমে|বিদ্যুৎ\s*নেই)/i.test(
+      lower
+    );
+
+  const hasExplicitAllClear =
+    /(?:already\s+rescued|safe\s+now|everyone\s+(?:is\s+)?safe|all\s+residents\s+safe|sobai\s+safe|sab\s+log\s+surakshit|water\s+receding|floodwater\s+receding|brishti\s+kom(?:e)?che|drains\s+working|just\s+checking|helpline\s+number|weather\s+update|camp\s+aur\s+shelter\s+khule|सब\s*सुरक्षित|पानी\s*कम|সবাই\s*নিরাপদ|বৃষ্টি\s*কমেছে)/i.test(
+      lower
+    );
+
   const hasNoInjuriesOnly = hasExplicitNoInjury;
 
-  if (hasLiveWire && (hasSevereWater || hasStranded)) {
+  if (hasLiveWire && (hasSevereWater || hasStranded || /(water|jol|paani|पानी|জল)/i.test(lower))) {
     return {
       urgency: "Critical",
       priority_score: 96,
@@ -85,7 +131,10 @@ export function deterministicPrioritize(
 
   if (
     (hasSevereWater && (hasInjury || hasVulnerable)) ||
-    (hasInjury && /bleeding|khoon|rokto|unconscious|behosh|child|head|oxygen|pregnant|elderly|buzurg|dadu|dida|chest pain/i.test(lower))
+    (hasInjury &&
+      /(?:bleeding|khoon|rokto|unconscious|behosh|child|head|oxygen|pregnant|labour|labor|elderly|buzurg|dadu|dida|chest\s+pain|saans|खून|रक्त|बेहोश|गर्भवती|ऑक्सीजन|রক্ত|অজ্ঞান|গর্ভবতী|অক্সিজেন|শ্বাসকষ্ট)/i.test(
+        lower
+      ))
   ) {
     return {
       urgency: "Critical",
@@ -104,13 +153,14 @@ export function deterministicPrioritize(
     };
   }
 
-  if (hasInjury || hasMedical || (hasStranded && !hasExplicitAllClear)) {
+  if ((hasInjury || hasMedical || hasStranded) && !hasExplicitAllClear) {
     return {
       urgency: "High",
       priority_score: hasInjury || hasMedical ? 79 : 72,
-      reason: hasInjury || hasMedical
-        ? `Urgent medical assistance or ambulance requested${extracted.injuries ? ` (${extracted.injuries})` : ""}.`
-        : "Stranded residents reported needing coordinated evacuation support.",
+      reason:
+        hasInjury || hasMedical
+          ? `Urgent medical assistance or ambulance requested${extracted.injuries ? ` (${extracted.injuries})` : ""}.`
+          : "Stranded residents reported needing coordinated evacuation or relief boat support.",
     };
   }
 
@@ -125,8 +175,9 @@ export function deterministicPrioritize(
   return {
     urgency: "Low",
     priority_score: 22,
-    reason: hasExplicitAllClear || hasNoInjuriesOnly
-      ? "Situational update with no injuries or immediate entrapment reported."
-      : "General inquiry or low-severity report lacking critical distress signals.",
+    reason:
+      hasExplicitAllClear || hasNoInjuriesOnly
+        ? "Situational update with no injuries or immediate entrapment reported."
+        : "General inquiry or low-severity report lacking critical distress signals.",
   };
 }

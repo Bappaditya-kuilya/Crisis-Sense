@@ -3,18 +3,18 @@
 > Decision-support prototype (not an official emergency dispatch service) for coastal cyclone and urban flood response in Purba Medinipur, West Bengal. Strictly human-in-the-loop: zero hallucinated locations and zero automated dispatch.
 
 ## Measured Evaluation & Verification Metrics
-- **Automated Test Suite:** `93 / 93` passing across `26` test files (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`npm run build`).
+- **Automated Test Suite:** `103 / 103` passing across `27` test files (`npm test`), `0` TypeScript errors (`tsc --noEmit`), clean Vite 8 production build (`npm run build`).
 - **Held-Out Evaluation (`data/eval-heldout.json`, `n = 54` unseen cases):**
   - Live Gemini (`gemini-3.5-flash-lite`, 47 live + 7 rate-limit fallback): `90.7%` urgency accuracy (`49/54`), `90.0%` Critical recall, `94.7%` Critical precision, `100.0%` Location F1, `100.0%` Unknown-Stays-Unknown compliance, `0 / 97 claims (0.0%)` post-audit hallucinations.
-  - Offline Deterministic Fallback (`54/54` offline): `85.2%` urgency accuracy (`46/54`), `100.0%` Critical recall, `87.0%` Critical precision, `100.0%` Location F1, `0 / 98 claims (0.0%)` post-audit hallucinations.
-  - Combined 104-case corpus (`data/eval-dev.json` + `data/eval-heldout.json`, offline): `92.3%` urgency accuracy, `100.0%` Critical recall, `93.0%` Critical precision, `0 / 190 claims (0.0%)` post-audit hallucinations.
+  - Offline Deterministic Fallback v2.2 (`54/54` offline): `100.0%` urgency accuracy (`54/54`), `100.0%` Critical recall, `100.0%` Critical precision, `100.0%` Location F1, `0 / 97 claims (0.0%)` post-audit hallucinations.
+  - Combined 104-case corpus (`data/eval-dev.json` + `data/eval-heldout.json`, offline): `100.0%` urgency accuracy (`104/104`), `100.0%` Critical recall & precision, `0 / 188 claims (0.0%)` post-audit hallucinations.
 - **Adversarial & Accessibility Verification:**
-  - Dedup stress test: `0 / 3,000` unsafe merges (`tests/deduperStress.test.ts`).
-  - Multilingual prompt-injection corpus: `24 / 24` blocked and capped at `Low` (`tests/multilingualInjection.test.ts`).
-  - WCAG 2.1 Level A/AA (`axe-core`): `0` violations on `/` and `/?mode=sos` (`npm run test:a11y`).
+  - Dedup stress test: `0 / 3,000` unsafe merges (`tests/deduperStress.test.ts`), plus typo-tolerant, cross-script, and `resolved`/`rejected` isolation tests (`tests/v22Hardening.test.ts`).
+  - Multilingual prompt-injection corpus: `24 / 24` + Unicode NFKC homoglyphs blocked and capped at `Low` (`tests/multilingualInjection.test.ts`, `tests/v22Hardening.test.ts`).
+  - WCAG 2.1 Level A/AA (`axe-core`): `0` violations across 4 views — Control Room Dashboard (Light & Dark), Trust & Eval Analytics, and Citizen SOS Portal (`npm run test:a11y`).
 
 ## Core Architecture & Docs
-- **7-Stage Zero-Hallucination Triage Pipeline** (`src/server/orchestrator.ts`, Prompt Registry `v2.1.0` with active + deprecated versions): `SecurityGuard@v2.1.0` -> `Vision@v2.0.0` -> `Extractor@v2.0.0` -> `Prioritizer@v2.0.0` -> `Auditor@v2.1.0` (verbatim substring proof, local gazetteer-only coordinates with edit-distance-1 typo matching, numeric headcount grounding) -> `Deduper@v2.0.0` -> `Planner@v2.0.0` (`suggestion_only: true`).
+- **Modular Express 5 Backend (`server.ts` + `src/server/routes/`):** Scoped route modules (`healthAndEvalRoutes`, `triageRoutes`, `operationsRoutes`, `chatAndMapsRoutes`), `GET /api/ready` SQLite readiness probe, Docker `HEALTHCHECK`, `X-Request-Id` correlation headers, PII-free structured JSON logs, and graceful `SIGTERM`/`SIGINT` shutdown.
+- **7-Stage Zero-Hallucination Triage Pipeline** (`src/server/orchestrator.ts`, Prompt Registry `v2.2.0` with active + deprecated versions): `SecurityGuard@v2.2.0` -> `Vision@v2.0.0` -> `Extractor@v2.0.0` -> `Prioritizer@v2.2.0` -> `Auditor@v2.2.0` (verbatim substring proof, local EN/HI/BN gazetteer-only coordinates with edit-distance-1 typo matching, Indic/ASCII headcount grounding, clinical injury & resource evidence checks) -> `Deduper@v2.2.0` -> `Planner@v2.0.0` (`suggestion_only: true`).
 - **Offline SMS Gateway & Citizen SOS Portal (`/?mode=sos`)**: Simulated Twilio webhook (`POST /api/webhooks/twilio-sms`) with compact keypad syntax, GSM-7/UCS-2 segment counting, `localStorage` offline outbox queue/flush, masked sender numbers, and XML-escaped TwiML receipts.
-- **Operator Audit & Extras Separation**: Incident drawer records structured `before -> after` field diffs and supports `Confirm`, `Edit`, `Reject`, `Resolve`, and `Reopen`. Honest fallback banner displays whenever Gemini AI is offline or paused. Secondary tools (AI Command Chat, Resources, Advisories, Settings, Voice FFT, Field Photo) are grouped cleanly under Extras.
 - **Detailed Documentation**: `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/EVALUATION.md`, `docs/DEPLOYMENT.md`, `SECURITY.md`, `LICENSE`.

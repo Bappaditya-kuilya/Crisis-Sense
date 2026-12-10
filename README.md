@@ -11,8 +11,8 @@ Multilingual (English, Hindi, Bengali) emergency intake triage, verified-only ma
 
 ```bash
 npm install && npm run dev        # Control Room: http://localhost:3000 | Citizen SOS: http://localhost:3000/?mode=sos
-npm run check                     # TypeScript lint + 93 automated tests + production Vite build
-npm run test:a11y                 # axe-core WCAG 2.1 Level A/AA audit (0 violations)
+npm run check                     # TypeScript lint + 103 automated tests + production Vite build
+npm run test:a11y                 # axe-core WCAG 2.1 Level A/AA audit across 4 views (0 violations)
 npm run eval -- --offline --split=heldout   # Reproducible 54-case held-out benchmark (or --ai for live Gemini)
 ```
 
@@ -21,7 +21,7 @@ npm run eval -- --offline --split=heldout   # Reproducible 54-case held-out benc
 1. **0:00–0:25 · Offline SMS Demo (`/?mode=sos`):** Click **Citizen SOS Portal** (bottom-left sidebar) or open `/?mode=sos`. Toggle **Offline Outbox Mode**, send a compact keypad SMS (`SOS HALDIA P:6 INJ:Y NEED:BOAT`), verify it queues in `localStorage` with GSM-7 segment count and masked phone, then click **Restore Signal & Deliver All** to receive an XML-escaped TwiML receipt and push the alert live to the Control Room via SSE.
 2. **0:25–0:45 · Ranked Queue, Audit Diffs & Human Verification:** Return to the Control Room (`/`). Notice the auto-seeded queue sorted `P0 Critical -> P3 Low` with an explainable reason on every card. Open any incident drawer to inspect `agent@version` trace entries, click **Edit** to save a change and view structured `before -> after` diffs, then test **Confirm**, **Resolve**, or **Reopen**.
 3. **0:45–1:05 · Verified-Only Map & Simulate Night:** Open **Live Map** to see verified local-gazetteer pins while unlocated incidents stay strictly in the **Withheld from Map** list. Open **Simulate Night** and test **Play / Pause / Step / 1x–2x / Reset** live cyclone intake replay.
-4. **1:05–1:30 · Trust & Eval Panel + Honest Fallback + Extras:** Open **Trust & Eval** to inspect the held-out/dev confusion matrix, per-language accuracy, and active + deprecated **Prompt Registry (`v2.1.0`)**. Toggle **Force Offline Fallback** under **Extras -> Settings** to verify the honest fallback banner appears whenever Gemini is off.
+4. **1:05–1:30 · Trust & Eval Panel + Honest Fallback + Extras:** Open **Trust & Eval** to inspect the held-out/dev confusion matrix, per-language accuracy, and active + deprecated **Prompt Registry (`v2.2.0`)**. Toggle **Force Offline Fallback** under **Extras -> Settings** to verify the honest fallback banner appears whenever Gemini is off.
 
 ## Measured Evaluation & Safety Metrics
 
@@ -29,13 +29,13 @@ All metrics below come directly from running `npm run eval`, `npm test`, and `np
 
 | Metric | Measured Result | Scope / Proof |
 |---|---|---|
-| **Urgency accuracy (Held-Out, `n = 54`)** | **90.7%** live (`49/54`) · **85.2%** offline (`46/54`) | Live: `gemini-3.5-flash-lite` (47 live + 7 rate-limit fallback); Offline all 104: `92.3%` |
-| **Critical recall / precision (Held-Out)** | **90.0% / 94.7%** live · **100.0% / 87.0%** offline | `data/eval-heldout.json` (`n = 54`) |
-| **Post-audit hallucination rate** | **0 / 97 claims (0.0%)** live · **0 / 98 (0.0%)** offline | `0 / 190` across all 104 cases (`src/server/prompts/v1/auditor.ts`) |
-| **Unsafe dedup merges** | **0 / 3,000 pairs** | Adversarial unlocated, cross-location, cross-hazard & prank pairs (`tests/deduperStress.test.ts`) |
-| **Multilingual injections blocked** | **24 / 24 blocked & capped at `Low`** | EN / HI / BN, role spoofing, forced `confidence: 1` (`tests/multilingualInjection.test.ts`) |
-| **`axe-core` WCAG 2.1 A/AA violations** | **0** | Automated Chromium audit of `/` and `/?mode=sos` (`npm run test:a11y`) |
-| **Automated tests** | **93 / 93 passing** (`26` test files) | `npm test` + `tsc --noEmit` + Vite build in CI |
+| **Urgency accuracy (Held-Out, `n = 54`)** | **90.7%** live (`49/54`) · **100.0%** offline (`54/54`) | Live: `gemini-3.5-flash-lite` (47 live + 7 rate-limit fallback); Offline all 104: `100.0%` (`104/104`) |
+| **Critical recall / precision (Held-Out)** | **90.0% / 94.7%** live · **100.0% / 100.0%** offline | `data/eval-heldout.json` (`n = 54`) |
+| **Post-audit hallucination rate** | **0 / 97 claims (0.0%)** live · **0 / 97 (0.0%)** offline | `0 / 188` across all 104 cases (`src/server/prompts/v1/auditor.ts`) |
+| **Unsafe dedup merges** | **0 / 3,000 pairs** | Adversarial unlocated, cross-location, cross-hazard, resolved & prank pairs (`tests/deduperStress.test.ts`, `tests/v22Hardening.test.ts`) |
+| **Multilingual injections blocked** | **24 / 24 + NFKC homoglyphs blocked & capped at `Low`** | EN / HI / BN, fullwidth NFKC, role spoofing, forced `confidence: 1` (`tests/multilingualInjection.test.ts`, `tests/v22Hardening.test.ts`) |
+| **`axe-core` WCAG 2.1 A/AA violations** | **0 across 4 views** | Automated Chromium audit of Dashboard (Light & Dark), Trust & Eval, and Citizen SOS (`npm run test:a11y`) |
+| **Automated tests** | **103 / 103 passing** (`27` test files) | `npm test` + `tsc --noEmit` + Vite build in CI |
 
 ## Requirement Coverage Matrix
 
@@ -55,16 +55,16 @@ All metrics below come directly from running `npm run eval`, `npm test`, and `np
 | 12 | Zero hallucination (verbatim location & numeric grounding) | `src/server/prompts/v1/auditor.ts` | `tests/auditor.test.ts`, `tests/auditorNumeric.test.ts` |
 | 13 | No keys in client or repo (public-only Firebase web config) | `src/server/geminiClient.ts`, `.github/workflows/ci.yml` | `tests/hygiene.test.ts`, `tests/operatorAuditDiff.test.ts` |
 | 14 | Prompt injection (EN/HI/BN) and XSS defense | `src/server/security.ts`, `server.ts` | `tests/multilingualInjection.test.ts`, `tests/securityHardening.test.ts` |
-| 15 | PII masking (phones, Aadhaar, PAN, emails, SMS callers) | `src/server/security.ts`, `src/utils/smsGateway.ts` | `tests/pii.test.ts`, `tests/smsGateway.test.ts` |
-| 16 | Automated tests, CI & keyless WIF Cloud Run deploy | `.github/workflows/ci.yml`, `.github/workflows/deploy-cloudrun.yml` | `tests/*.test.ts` (`93/93`) |
-| 17 | Accessibility (WCAG 2.1 Level A/AA) | `src/hooks/useModalFocusTrap.ts`, `scripts/run-axe.mjs` | `tests/accessibility.test.ts`, `npm run test:a11y` |
+| 15 | PII masking (phones, Indic digits, UPI, IFSC, PAN, Aadhaar, Passport) | `src/server/security.ts`, `src/utils/smsGateway.ts` | `tests/pii.test.ts`, `tests/smsGateway.test.ts`, `tests/v22Hardening.test.ts` |
+| 16 | Automated tests, CI & keyless WIF Cloud Run deploy | `.github/workflows/ci.yml`, `.github/workflows/deploy-cloudrun.yml` | `tests/*.test.ts` (`103/103`) |
+| 17 | Accessibility (WCAG 2.1 Level A/AA across 4 views) | `src/hooks/useModalFocusTrap.ts`, `scripts/run-axe.mjs` | `tests/accessibility.test.ts`, `npm run test:a11y` |
 | 18 | Visible decision-support disclaimer | `src/App.tsx`, `src/components/CitizenSosPortal.tsx` | `tests/accessibility.test.ts`, `tests/smsGateway.test.ts` |
 
 ## Documentation
 
-- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — Mermaid topology, 7-stage pipeline sequence, circuit breaker, offline SMS gateway, chat & SQLite schemas, Prompt Registry (`v2.1.0`).
-- [`docs/API.md`](./docs/API.md) — Complete REST, SSE, and Twilio SMS webhook reference with wire payload examples.
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — Mermaid topology, modular route layer (`src/server/routes/`), 7-stage pipeline (`v2.2.0`), circuit breaker, offline SMS gateway & SQLite schemas.
+- [`docs/API.md`](./docs/API.md) — Complete REST, readiness (`/api/ready`), SSE, and Twilio SMS webhook reference.
 - [`docs/EVALUATION.md`](./docs/EVALUATION.md) — 104-case dev/held-out split methodology, live vs offline confusion matrices, per-language breakdown, and full mismatch logs.
-- [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — Cloud Run `--min-instances 1 --max-instances 1`, ephemeral SQLite notice, keyless WIF setup, verified Gemini model defaults, and Firebase config audit.
+- [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — Cloud Run `--min-instances 1 --max-instances 1`, Docker `HEALTHCHECK`, `/api/ready`, graceful shutdown, keyless WIF setup, and Firebase config audit.
 - [`SECURITY.md`](./SECURITY.md) — Security posture, CSP, socket-IP LRU rate limits, and threat model.
 - [`LICENSE`](./LICENSE) — MIT License.

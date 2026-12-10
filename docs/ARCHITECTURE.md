@@ -11,17 +11,17 @@ flowchart LR
     Extras["Extras Modules<br/>AI Command Chat - Shelters/Units - Advisories - Voice FFT & Photo"]
   end
 
-  subgraph Server["Hardened Express 5 Boundary - Native Node 22 ESM (server.ts)"]
-    SecHeaders["Split Prod/Dev CSP - Referrer Policy<br/>x-powered-by Off - Global JSON Errors"]
+  subgraph Server["Hardened Express 5 Boundary - Modular Routers (server.ts + src/server/routes/)"]
+    SecHeaders["Split Prod/Dev CSP - X-Request-Id - PII-Free JSON Logs<br/>Graceful SIGTERM/SIGINT Shutdown - /api/ready Probe"]
     RateLimits["Socket-IP LRU Rate Limiters<br/>120/m Triage & SMS - 30/m Chat & Maps - 60/m Ops"]
     SSEBus["Real-Time SSE Event Bus<br/>/api/events/stream (100-Client Cap)"]
-    Routes["Zod-Validated REST, Stream & Webhook Routes"]
+    Routes["4 Domain Routers: healthAndEval - triage - operations - chatAndMaps"]
   end
 
-  subgraph AI["Server-Only AI & Safety Core (Prompt Registry v2.1.0)"]
+  subgraph AI["Server-Only AI & Safety Core (Prompt Registry v2.2.0)"]
     Triage["7-Stage Zero-Hallucination Triage<br/>Guard -> Vision -> Extract -> Prioritize -> Auditor -> Deduper -> Planner"]
-    Gazetteer["Local Gazetteer Only (src/server/geoGazetteer.ts)<br/>Edit-Distance-1 Typo Match - Unknown Stays Null"]
-    Resilience["Circuit Breaker + Bounded LRU Cache<br/>+ Deterministic Offline Fallback"]
+    Gazetteer["Local Gazetteer Only (src/server/geoGazetteer.ts)<br/>EN/HI/BN Native Scripts + Edit-Distance-1 Match - Unknown Stays Null"]
+    Resilience["Circuit Breaker + Bounded LRU Cache<br/>+ Native EN/HI/BN Deterministic Offline Fallback"]
     CmdChat["CommandChat & Maps Grounding<br/>GEMINI_MODEL (default gemini-4-hydrogen)"]
   end
 
@@ -50,18 +50,18 @@ sequenceDiagram
   autonumber
   participant C as Citizen / Operator / Twilio SMS
   participant E as Express API
-  participant G as 1. SecurityGuard@v2.1.0
+  participant G as 1. SecurityGuard@v2.2.0
   participant V as 2. Vision@v2.0.0
   participant X as 3. Extractor@v2.0.0
-  participant P as 4. Prioritizer@v2.0.0
-  participant A as 5. Auditor@v2.1.0
-  participant D as 6. Deduper@v2.0.0
+  participant P as 4. Prioritizer@v2.2.0
+  participant A as 5. Auditor@v2.2.0
+  participant D as 6. Deduper@v2.2.0
   participant PL as 7. Planner@v2.0.0
   participant DB as SQLite WAL + SSE Bus
 
   C->>E: Submit text, voice transcript, photo, or offline SMS
-  E->>E: Zod schema validation and Socket-IP LRU rate limit
-  E->>G: Strip Unicode/4-pass XSS, mask PII/PAN, scan EN/HI/BN prompt injections
+  E->>E: Zod schema validation, X-Request-Id, and Socket-IP LRU rate limit
+  E->>G: NFKC homoglyph normalize, 4-pass XSS strip, mask Phone/Indic/UPI/IFSC/PAN/Aadhaar/Passport, scan EN/HI/BN injections
   G-->>E: sanitized_text, pii_redacted_count, injection_flag
   opt Optional Field Photo Attached
     E->>V: Inspect flood and injury visual hazards (location guessing forbidden)
@@ -71,11 +71,11 @@ sequenceDiagram
   alt Gemini Available and Circuit Closed
     X-->>E: Structured extraction via GEMINI_MODEL (default gemini-4-hydrogen)
   else Quota 429 / Timeout / Circuit Open / Offline
-    X-->>E: Deterministic offline rule-engine fallback
+    X-->>E: Native EN/HI/BN deterministic offline rule-engine fallback
   end
-  E->>P: Score 0-100 (P0 Critical to P3 Low) with plain-language reason
-  E->>A: Verify location_evidence substring, ground headcount numbers, resolve local gazetteer coords only
-  E->>D: Compare against active clusters (refuse merge without location_evidence or across hazards)
+  E->>P: Score 0-100 (P0 Critical to P3 Low) with plain-language reason and negation/landmark guards
+  E->>A: Verify verbatim location, Indic/ASCII headcount grounding, clinical injury and resource evidence, local gazetteer coords only
+  E->>D: Compare against open active clusters (typo/cross-script aware; refuse unlocated, cross-hazard, resolved, or rejected merges)
   E->>PL: Rank suggestion-only response teams (suggestion_only=true, operator_approved=false)
   E->>DB: Persist cluster, masked raw_message, agent@version trace and publish SSE alert
   DB-->>C: HTTP 201 (Ranked Cluster, Updated Stats, TwiML Receipt if SMS)

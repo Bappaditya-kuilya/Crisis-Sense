@@ -195,7 +195,12 @@ export function TrustAnalyticsView({
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+            tabIndex={0}
+            role="region"
+            aria-label="Urgency confusion matrix table"
+          >
             <table className="w-full text-[12.5px] border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -252,7 +257,12 @@ export function TrustAnalyticsView({
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+            tabIndex={0}
+            role="region"
+            aria-label="Per-language accuracy table"
+          >
             <table className="w-full text-[12.5px]">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -333,7 +343,12 @@ export function TrustAnalyticsView({
             Per-Case Evaluation Breakdown ({evalSummary?.cases.length ?? 0} Cases)
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          tabIndex={0}
+          role="region"
+          aria-label="Per-case evaluation breakdown table"
+        >
           <table className="w-full text-left text-[12.5px]">
             <thead className="bg-slate-50 dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>

@@ -442,7 +442,11 @@ export function GoogleRealtimeMap({
                     key={cluster.id}
                     position={{ lat: cluster.lat!, lng: cluster.lng! }}
                     zIndex={zIndex}
-                    title={`${cluster.urgency}: ${cluster.location}`}
+                    title={
+                      cluster.report_count > 1
+                        ? `${cluster.urgency}: ${cluster.location} - ${cluster.report_count} reports`
+                        : `${cluster.urgency}: ${cluster.location}`
+                    }
                     onClick={() => {
                       setActiveReliefInfoId(null);
                       setFocusedClusterId(cluster.id);
@@ -534,16 +538,27 @@ export function GoogleRealtimeMap({
                     >
                       <div
                         aria-hidden="true"
-                        className="flex items-center justify-center rounded-[7px] font-mono font-extrabold text-white shadow-md cursor-pointer"
+                        className="flex items-center justify-center rounded-[7px] text-white shadow-md cursor-pointer"
                         style={{
                           width: isHighlighted ? 28 : 24,
                           height: isHighlighted ? 28 : 24,
                           backgroundColor: cfg.color,
                           border: isHighlighted ? "2.5px solid #FEF08A" : "2px solid #FFFFFF",
-                          fontSize: resource.type === "hospital" ? "14px" : "11px",
                         }}
                       >
-                        {cfg.symbol}
+                        {resource.type === "hospital" ? (
+                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                            <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                          </svg>
+                        ) : resource.type === "shelter" ? (
+                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                            <path d="M2 6.8L7 2.5l5 4.3V11.8H8.6V8.6H5.4v3.2H2V6.8z" fill="currentColor" />
+                          </svg>
+                        ) : (
+                          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                            <path d="M7 2C7 2 3.2 6.4 3.2 8.9a3.8 3.8 0 007.6 0C10.8 6.4 7 2 7 2z" fill="currentColor" />
+                          </svg>
+                        )}
                       </div>
                     </AdvancedMarker>
                   );

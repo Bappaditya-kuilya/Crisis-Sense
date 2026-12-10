@@ -244,6 +244,19 @@ export function CitizenSosPortal({
       data-testid="citizen-sos-portal"
       className="min-h-screen bg-[#F4F6F9] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex flex-col"
     >
+      <a
+        href="#sos-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#121720] focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {receipt
+          ? `SOS report received with reference ${receipt.id} and urgency ${receipt.urgency}.`
+          : ""}
+      </div>
+
       {/* Top Emergency Prototype Notice Banner */}
       <div className="bg-[#121720] text-white px-4 py-2.5 border-b border-white/10">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[12px]">
@@ -293,6 +306,7 @@ export function CitizenSosPortal({
                   key={l.id}
                   type="button"
                   onClick={() => onUiLangChange(l.id)}
+                  aria-pressed={uiLang === l.id}
                   className={`px-2 py-1 rounded-lg transition-colors ${
                     uiLang === l.id
                       ? "bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950"
@@ -318,7 +332,11 @@ export function CitizenSosPortal({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+      <main
+        id="sos-main-content"
+        tabIndex={-1}
+        className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-6 focus:outline-none"
+      >
         {/* Official Emergency Helplines Strip */}
         <section aria-label="Official Emergency Helplines" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[

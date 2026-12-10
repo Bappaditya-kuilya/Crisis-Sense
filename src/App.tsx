@@ -405,6 +405,9 @@ export default function App() {
   }) => {
     const res = await verifyIncidentApi(params);
     setStats(res.stats);
+    setLiveAnnouncement(
+      `Incident ${res.cluster.location ?? "unlocated"} marked as ${res.cluster.verification_status}.`
+    );
     await refreshIncidents(true);
     void logOperatorActionToCloud({
       actionType: params.action,
@@ -416,6 +419,9 @@ export default function App() {
   const handleApprovePlan = async (id: string, approved: boolean) => {
     const res = await approvePlanApi({ id, approved });
     setStats(res.stats);
+    setLiveAnnouncement(
+      `Resource plan ${approved ? "approved" : "revoked"} for ${res.cluster.location ?? "incident"}.`
+    );
     await refreshIncidents(true);
     void logOperatorActionToCloud({
       actionType: approved ? "approve_plan" : "revoke_plan",
@@ -960,7 +966,7 @@ export default function App() {
                 onToggleForceFallback={() => setForceFallback((v) => !v)}
                 geminiConnected={geminiConnected}
                 activeModel={health?.active_model}
-                promptVersion={health?.prompt_version ?? "v2.1.0"}
+                promptVersion={health?.prompt_version ?? "v2.2.0"}
                 onResetDemo={handleResetDemo}
                 onExportCsv={() => exportIncidentsCsv(clusters)}
                 operatorUser={operatorUser}

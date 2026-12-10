@@ -155,3 +155,26 @@ export function getDb(): Database.Database {
   seedRescueUnitsIfEmpty(db);
   return db;
 }
+
+export function checkDbHealth(): boolean {
+  try {
+    const db = getDb();
+    const row = db.prepare("SELECT 1 AS ok").get() as { ok?: number } | undefined;
+    return row?.ok === 1;
+  } catch {
+    return false;
+  }
+}
+
+export function closeDb(): void {
+  if (!dbInstance) return;
+  try {
+    dbInstance.pragma("wal_checkpoint(TRUNCATE)");
+    dbInstance.close();
+  } catch {
+    // Ignore close errors during shutdown
+  } finally {
+    dbInstance = null;
+  }
+}
+

@@ -120,6 +120,7 @@ export function Sidebar({
       <button
         key={item.id}
         type="button"
+        data-testid={`nav-item-${item.id}`}
         onClick={() => {
           onSelect(item.id);
           onCloseMobile();

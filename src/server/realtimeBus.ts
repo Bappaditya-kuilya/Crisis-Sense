@@ -7,6 +7,7 @@ export const MAX_SSE_CLIENTS = 100;
 
 export class RealtimeEventBus {
   private clients = new Set<Response>();
+  private heartbeats = new Map<Response, ReturnType<typeof setInterval>>();
   private recent: RealtimeEventPayload[] = [];
   private maxClients: number;
 
@@ -18,7 +19,7 @@ export class RealtimeEventBus {
     // Prune closed sockets before checking capacity
     for (const client of this.clients) {
       if (client.writableEnded || client.destroyed) {
-        this.clients.delete(client);
+        this.removeClient(client);
       }
     }
 
@@ -42,21 +43,20 @@ export class RealtimeEventBus {
 
     const heartbeat = setInterval(() => {
       if (res.writableEnded || res.destroyed) {
-        clearInterval(heartbeat);
-        this.clients.delete(res);
+        this.removeClient(res);
         return;
       }
       try {
         res.write(`: heartbeat ${Date.now()}\n\n`);
       } catch {
-        clearInterval(heartbeat);
-        this.clients.delete(res);
+        this.removeClient(res);
       }
     }, 25_000);
+    heartbeat.unref?.();
+    this.heartbeats.set(res, heartbeat);
 
     return () => {
-      clearInterval(heartbeat);
-      this.clients.delete(res);
+      this.removeClient(res);
     };
   }
 
@@ -81,7 +81,7 @@ export class RealtimeEventBus {
 
     for (const client of this.clients) {
       if (client.writableEnded || client.destroyed) {
-        this.clients.delete(client);
+        this.removeClient(client);
         continue;
       }
       this.sendRaw(client, "alert", event);
@@ -98,11 +98,33 @@ export class RealtimeEventBus {
     return this.clients.size;
   }
 
+  public closeAll(): void {
+    for (const client of Array.from(this.clients)) {
+      this.removeClient(client);
+      if (!client.writableEnded && !client.destroyed) {
+        try {
+          client.end();
+        } catch {
+          // Ignore socket errors during shutdown
+        }
+      }
+    }
+  }
+
+  private removeClient(res: Response): void {
+    const timer = this.heartbeats.get(res);
+    if (timer) {
+      clearInterval(timer);
+      this.heartbeats.delete(res);
+    }
+    this.clients.delete(res);
+  }
+
   private sendRaw(res: Response, eventName: string, data: unknown): void {
     try {
       res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
     } catch {
-      this.clients.delete(res);
+      this.removeClient(res);
     }
   }
 }

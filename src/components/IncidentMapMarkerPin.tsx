@@ -261,8 +261,42 @@ export function IncidentMapMarkerPin({
               : "0 4px 12px rgba(0,0,0,0.45)",
           }}
         >
-          <span className="rotate-45 text-white font-extrabold text-[13px] leading-none">
-            {theme.symbol}
+          <span className="rotate-45 text-white flex items-center justify-center" aria-hidden="true">
+            {theme.symbol === "!" ? (
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M6 2.2v4.3"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                />
+                <circle cx="6" cy="9.4" r="1.15" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M2.5 6.3l2.3 2.3 4.7-4.8"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
           </span>
         </div>
 

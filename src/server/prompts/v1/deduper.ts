@@ -1,6 +1,6 @@
-import { resolveKnownCoordinates } from "../../geoGazetteer.ts";
+import { levenshteinDistance, resolveKnownCoordinates } from "../../geoGazetteer.ts";
 
-export const PROMPT_VERSION = "v1.0.0";
+export const PROMPT_VERSION = "v2.2.0";
 
 export interface DedupeCandidate {
   id: string;
@@ -10,6 +10,15 @@ export interface DedupeCandidate {
   headline: string;
   created_at: string;
   is_prank_or_spam?: boolean;
+  verification_status?: string;
+}
+
+export interface DedupeMatchSignals {
+  location_score: number;
+  resource_overlap: number;
+  hazard_category: string;
+  same_canonical_place: boolean;
+  time_delta_minutes: number;
 }
 
 export interface DedupeDecision {
@@ -17,6 +26,7 @@ export interface DedupeDecision {
   target_cluster_id: string | null;
   similarity: number;
   reason: string;
+  signals?: DedupeMatchSignals;
 }
 
 const STOP_WORDS = new Set([
@@ -61,29 +71,72 @@ export function canAttemptDuplicateMerge(
 function tokenize(text: string): Set<string> {
   const cleaned = text
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^a-z0-9\u0900-\u097f\u0980-\u09ff\s]/g, " ")
     .split(/\s+/)
     .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
   return new Set(cleaned);
 }
 
-function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+/**
+ * Computes Jaccard similarity with edit-distance-1 typo tolerance for ASCII tokens >= 5 chars
+ * (so "Kontai" matches "Contai" and "Haldya" matches "Haldia", while distinct towns like
+ * "Egra" vs "Ramnagar" stay strictly at 0).
+ */
+function fuzzyLocationJaccard(a: Set<string>, b: Set<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
+  const matchedB = new Set<string>();
   let intersection = 0;
-  for (const token of a) {
-    if (b.has(token)) intersection += 1;
+
+  for (const tokenA of a) {
+    if (b.has(tokenA)) {
+      intersection += 1;
+      matchedB.add(tokenA);
+      continue;
+    }
+    if (/^[a-z]{5,}$/.test(tokenA)) {
+      for (const tokenB of b) {
+        if (matchedB.has(tokenB) || !/^[a-z]{5,}$/.test(tokenB)) continue;
+        if (Math.abs(tokenA.length - tokenB.length) > 1) continue;
+        if (levenshteinDistance(tokenA, tokenB) === 1) {
+          intersection += 1;
+          matchedB.add(tokenB);
+          break;
+        }
+      }
+    }
   }
+
   const union = a.size + b.size - intersection;
   return union === 0 ? 0 : intersection / union;
 }
 
+function jaccardSet(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const item of a) {
+    if (b.has(item)) inter += 1;
+  }
+  const union = a.size + b.size - inter;
+  return union === 0 ? 0 : inter / union;
+}
+
+function hasIndicScript(text: string): boolean {
+  return /[\u0900-\u097f\u0980-\u09ff]/.test(text);
+}
+
 function hazardCategory(text: string, resources: string[]): string {
   const combined = `${text} ${resources.join(" ")}`.toLowerCase();
-  if (/(wire|electric|shock|current|transformer)/i.test(combined)) return "electrical";
-  if (/(fire|smoke|blast|cylinder)/i.test(combined)) return "fire";
-  if (/(flood|jol|paani|boat|trapped|water|surge|submerged)/i.test(combined)) return "flood";
-  if (/(ambulance|injured|bleeding|medical|oxygen|doctor|hospital)/i.test(combined)) return "medical";
-  if (/(tree|road|bridge|collapse|wall)/i.test(combined)) return "infrastructure";
+  if (/(wire|electric|shock|current|transformer|बिजली|বিদ্যুৎ)/i.test(combined)) return "electrical";
+  if (/(fire|smoke|blast|cylinder|आग|আগুন)/i.test(combined)) return "fire";
+  if (/(flood|jol|paani|boat|trapped|water|surge|submerged|पानी|बाढ़|জল|বন্যা|নৌকা)/i.test(combined))
+    return "flood";
+  if (
+    /(ambulance|injured|bleeding|medical|oxygen|doctor|hospital|एम्बुलेंस|घायल|অ্যাম্বুলেন্স|আহত)/i.test(
+      combined
+    )
+  )
+    return "medical";
+  if (/(tree|road|bridge|collapse|wall|पेड़|গাছ|রাস্তা)/i.test(combined)) return "infrastructure";
   return "general";
 }
 
@@ -119,6 +172,7 @@ export function evaluateDuplicateMerge(
   const incomingTokens = tokenize(incoming.location);
   const incomingCanonical = resolveKnownCoordinates(incoming.location)?.canonical ?? null;
   const incomingHazard = hazardCategory(incoming.headline, incoming.resources_needed);
+  const incomingResources = new Set(incoming.resources_needed.map((r) => r.toLowerCase().trim()));
   const sixHoursMs = 6 * 60 * 60 * 1000;
 
   let bestMatch: DedupeDecision = {
@@ -130,16 +184,22 @@ export function evaluateDuplicateMerge(
 
   for (const existing of existingClusters) {
     if (existing.is_prank_or_spam) continue;
+    // Never merge new incoming distress into already resolved or rejected clusters
+    if (existing.verification_status === "resolved" || existing.verification_status === "rejected") {
+      continue;
+    }
     if (!canAttemptDuplicateMerge(incoming, existing)) continue;
 
     const existingTs = Date.parse(existing.created_at);
-    if (!Number.isNaN(existingTs) && Math.abs(nowMs - existingTs) > sixHoursMs) {
+    const deltaMs = !Number.isNaN(existingTs) ? Math.abs(nowMs - existingTs) : 0;
+    if (!Number.isNaN(existingTs) && deltaMs > sixHoursMs) {
       continue;
     }
 
     const existingTokens = tokenize(existing.location!);
     const existingCanonical = resolveKnownCoordinates(existing.location)?.canonical ?? null;
     const existingHazard = hazardCategory(existing.headline, existing.resources_needed);
+    const existingResources = new Set(existing.resources_needed.map((r) => r.toLowerCase().trim()));
 
     // Never merge distinct specific hazards (e.g. electrical wire vs floodwater)
     if (
@@ -150,33 +210,51 @@ export function evaluateDuplicateMerge(
       continue;
     }
 
-    const tokenSim = jaccardSimilarity(incomingTokens, existingTokens);
+    const tokenSim = fuzzyLocationJaccard(incomingTokens, existingTokens);
     const sameCanonical =
       Boolean(incomingCanonical && existingCanonical && incomingCanonical === existingCanonical);
+    const crossScriptCanonical =
+      sameCanonical && (hasIndicScript(incoming.location) !== hasIndicScript(existing.location!));
 
-    // Prevent coarse-gazetteer cross-town merges (e.g. Egra vs Ramnagar) when verbatim tokens share 0 overlap
-    if (tokenSim === 0) {
+    // Prevent coarse-gazetteer cross-town merges (e.g. Egra vs Ramnagar) when ASCII tokens share 0 overlap
+    if (tokenSim === 0 && !crossScriptCanonical) {
       continue;
     }
 
-    // Require strong location match + compatible hazard
+    // Weighted multi-signal scoring: location match + hazard compatibility + resource overlap + recency
     let locScore = tokenSim;
-    if (sameCanonical && tokenSim >= 0.25) {
-      locScore = Math.max(locScore, 0.85);
+    if (sameCanonical && (tokenSim >= 0.25 || crossScriptCanonical)) {
+      locScore = Math.max(locScore, 0.86);
     }
 
-    const hazardBoost = incomingHazard === existingHazard ? 0.15 : 0;
-    const combinedSim = Math.min(1, locScore * 0.85 + hazardBoost);
+    const resourceOverlap = jaccardSet(incomingResources, existingResources);
+    const recencyFactor = Math.max(0.85, 1 - (deltaMs / sixHoursMs) * 0.15);
+    const hazardBoost = incomingHazard === existingHazard ? 0.14 : 0;
+    const resourceBoost = resourceOverlap * 0.08;
+    const combinedSim = Math.min(
+      1,
+      (locScore * 0.78 + hazardBoost + resourceBoost) * recencyFactor
+    );
 
-    if ((sameCanonical && tokenSim >= 0.25 && incomingHazard === existingHazard) || combinedSim >= 0.78) {
-      if (combinedSim > bestMatch.similarity) {
-        bestMatch = {
-          should_merge: true,
-          target_cluster_id: existing.id,
-          similarity: Number(combinedSim.toFixed(2)),
-          reason: `Merged with active incident at "${existing.location}" (location-verified similarity ${(combinedSim * 100).toFixed(0)}%).`,
-        };
-      }
+    const qualifies =
+      (sameCanonical && (tokenSim >= 0.25 || crossScriptCanonical) && incomingHazard === existingHazard) ||
+      combinedSim >= 0.75;
+
+    if (qualifies && combinedSim > bestMatch.similarity) {
+      const timeDeltaMin = Math.round(deltaMs / 60000);
+      bestMatch = {
+        should_merge: true,
+        target_cluster_id: existing.id,
+        similarity: Number(combinedSim.toFixed(2)),
+        reason: `Merged with active incident at "${existing.location}" (location-verified similarity ${(combinedSim * 100).toFixed(0)}%, hazard=${incomingHazard}, Δt=${timeDeltaMin}m).`,
+        signals: {
+          location_score: Number(locScore.toFixed(2)),
+          resource_overlap: Number(resourceOverlap.toFixed(2)),
+          hazard_category: incomingHazard,
+          same_canonical_place: sameCanonical,
+          time_delta_minutes: timeDeltaMin,
+        },
+      };
     }
   }
 

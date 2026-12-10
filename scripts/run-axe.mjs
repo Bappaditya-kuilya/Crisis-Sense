@@ -2,8 +2,11 @@
 /**
  * Automated WCAG 2.1 Level A / AA Accessibility Audit powered by axe-core.
  *
- * Audits both the Control Room Dashboard (`/`) and the Citizen SOS Portal (`/?mode=sos`)
- * against `wcag2a`, `wcag2aa`, `wcag21a`, and `wcag21aa` rulesets.
+ * Audits 4 operational views & color themes against `wcag2a`, `wcag2aa`, `wcag21a`, and `wcag21aa`:
+ *   1. Control Room Dashboard (Light Theme)
+ *   2. Control Room Dashboard (Dark Theme)
+ *   3. Trust & Evaluation Analytics
+ *   4. Citizen SOS & Offline SMS Portal
  *
  * Usage:
  *   npm run test:a11y
@@ -16,9 +19,28 @@ import net from "node:net";
 
 const AXE_SOURCE_PATH = path.resolve(process.cwd(), "node_modules/axe-core/axe.min.js");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const ROUTES_TO_AUDIT = [
-  { name: "Control Room Dashboard", path: "/" },
-  { name: "Citizen SOS & Offline SMS Portal", path: "/?mode=sos" },
+
+const SCENARIOS = [
+  {
+    name: "Control Room Dashboard (Light)",
+    path: "/",
+    clickSelector: null,
+  },
+  {
+    name: "Control Room Dashboard (Dark)",
+    path: "/",
+    clickSelector: '[data-testid="theme-toggle-btn"]',
+  },
+  {
+    name: "Trust & Evaluation Analytics",
+    path: "/",
+    clickSelector: '[data-testid="nav-item-analytics"]',
+  },
+  {
+    name: "Citizen SOS & Offline SMS Portal",
+    path: "/?mode=sos",
+    clickSelector: null,
+  },
 ];
 
 function getFreePort() {
@@ -37,14 +59,14 @@ async function waitForHealth(baseUrl, timeoutMs = 15000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
-      const res = await fetch(`${baseUrl}/api/health`);
+      const res = await fetch(`${baseUrl}/api/ready`);
       if (res.ok) return;
     } catch {
       // retry until ready
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`Timed out waiting for ${baseUrl}/api/health`);
+  throw new Error(`Timed out waiting for ${baseUrl}/api/ready`);
 }
 
 async function runWithPlaywrightApi(baseUrl, axeSource) {
@@ -58,30 +80,40 @@ async function runWithPlaywrightApi(baseUrl, axeSource) {
   const browser = await pw.chromium.launch({ headless: true });
   const results = [];
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
-      bypassCSP: true,
-    });
-    const page = await context.newPage();
-
-    for (const route of ROUTES_TO_AUDIT) {
-      await page.goto(`${baseUrl}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30000 });
-      await page.waitForSelector("main", { timeout: 15000 });
-      await page.waitForTimeout(1000);
-      await page.addScriptTag({ content: axeSource });
-      const report = await page.evaluate(async (tags) => {
-        // eslint-disable-next-line no-undef
-        return await window.axe.run(document, {
-          runOnly: { type: "tag", values: tags },
-        });
-      }, WCAG_TAGS);
-      results.push({
-        route: route.name,
-        path: route.path,
-        violations: report.violations,
-        passes: report.passes.length,
-        incomplete: report.incomplete.length,
+    for (const scenario of SCENARIOS) {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        bypassCSP: true,
       });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${baseUrl}${scenario.path}`, {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        await page.waitForSelector("main", { timeout: 15000 });
+        await page.waitForTimeout(900);
+        if (scenario.clickSelector) {
+          await page.locator(scenario.clickSelector).first().click();
+          await page.waitForTimeout(700);
+        }
+        await page.addScriptTag({ content: axeSource });
+        const report = await page.evaluate(async (tags) => {
+          // eslint-disable-next-line no-undef
+          return await window.axe.run(document, {
+            runOnly: { type: "tag", values: tags },
+          });
+        }, WCAG_TAGS);
+        results.push({
+          route: scenario.name,
+          path: scenario.path,
+          violations: report.violations,
+          passes: report.passes.length,
+          incomplete: report.incomplete.length,
+        });
+      } finally {
+        await context.close();
+      }
     }
   } finally {
     await browser.close();
@@ -91,30 +123,42 @@ async function runWithPlaywrightApi(baseUrl, axeSource) {
 
 function runWithPlaywrightCli(baseUrl) {
   const results = [];
-  const evalCode = `async (page) => {
-    await page.waitForTimeout(900);
-    await page.addScriptTag({ path: ${JSON.stringify(AXE_SOURCE_PATH)} });
-    const report = await page.evaluate(async () => {
-      return await window.axe.run(document, {
-        runOnly: { type: "tag", values: ${JSON.stringify(WCAG_TAGS)} }
-      });
-    });
-    return JSON.stringify({
-      passes: report.passes.length,
-      incomplete: report.incomplete.length,
-      violations: report.violations.map((v) => ({
-        id: v.id,
-        impact: v.impact,
-        help: v.help,
-        nodes: v.nodes.map((n) => ({ target: n.target, failureSummary: n.failureSummary }))
-      }))
-    });
-  }`;
 
   try {
-    for (const route of ROUTES_TO_AUDIT) {
-      const targetUrl = `${baseUrl}${route.path}`;
+    for (const scenario of SCENARIOS) {
+      const targetUrl = `${baseUrl}${scenario.path}`;
       execFileSync("playwright-cli", ["open", targetUrl], { stdio: "pipe" });
+      const clickStep = scenario.clickSelector
+        ? `await page.locator(${JSON.stringify(scenario.clickSelector)}).first().click();
+           await page.waitForTimeout(700);`
+        : "";
+      const evalCode = `async (page) => {
+        await page.waitForSelector("main", { timeout: 15000 });
+        await page.waitForTimeout(900);
+        await page.evaluate(() => {
+          document.documentElement.classList.remove("dark");
+          try { localStorage.removeItem("crisissense_theme"); } catch {}
+        });
+        await page.waitForTimeout(150);
+        ${clickStep}
+        await page.addScriptTag({ path: ${JSON.stringify(AXE_SOURCE_PATH)} });
+        const report = await page.evaluate(async () => {
+          return await window.axe.run(document, {
+            runOnly: { type: "tag", values: ${JSON.stringify(WCAG_TAGS)} }
+          });
+        });
+        return JSON.stringify({
+          passes: report.passes.length,
+          incomplete: report.incomplete.length,
+          violations: report.violations.map((v) => ({
+            id: v.id,
+            impact: v.impact,
+            help: v.help,
+            nodes: v.nodes.map((n) => ({ target: n.target, failureSummary: n.failureSummary }))
+          }))
+        });
+      }`;
+
       const out = execFileSync("playwright-cli", ["run-code", evalCode], {
         encoding: "utf8",
         maxBuffer: 10 * 1024 * 1024,
@@ -129,8 +173,8 @@ function runWithPlaywrightCli(baseUrl) {
       const firstParse = JSON.parse(rawLine);
       const parsed = typeof firstParse === "string" ? JSON.parse(firstParse) : firstParse;
       results.push({
-        route: route.name,
-        path: route.path,
+        route: scenario.name,
+        path: scenario.path,
         violations: parsed.violations,
         passes: parsed.passes,
         incomplete: parsed.incomplete,
@@ -165,7 +209,7 @@ async function main() {
         ...process.env,
         NODE_ENV: "production",
         PORT: String(port),
-        CRISIS_DB_PATH: `/tmp/crisissense-axe-${port}.db`,
+        DATA_DIR: `/tmp/crisissense-axe-${port}`,
       },
       stdio: "pipe",
     });
@@ -184,11 +228,11 @@ async function main() {
   try {
     let results = await runWithPlaywrightApi(baseUrl, axeSource);
     if (!results) {
-      results = runWithPlaywrightCli(baseUrl, axeSource);
+      results = runWithPlaywrightCli(baseUrl);
     }
 
     let totalViolations = 0;
-    console.log("\n=== CrisisSense WCAG 2.1 Level A / AA (axe-core) Audit ===");
+    console.log("\n=== CrisisSense WCAG 2.1 Level A / AA (axe-core) Multi-View Audit ===");
     for (const r of results) {
       const count = r.violations.length;
       totalViolations += count;
@@ -205,7 +249,7 @@ async function main() {
         }
       }
     }
-    console.log(`Total WCAG 2.1 A/AA violations: ${totalViolations}\n`);
+    console.log(`Total WCAG 2.1 A/AA violations across ${results.length} views: ${totalViolations}\n`);
 
     if (totalViolations > 0) {
       process.exitCode = 1;

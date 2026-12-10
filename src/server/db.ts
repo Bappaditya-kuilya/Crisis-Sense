@@ -1,4 +1,4 @@
-export { getDb } from "./db/connection.ts";
+export { checkDbHealth, closeDb, getDb } from "./db/connection.ts";
 export {
   approveResourcePlan,
   computeQueueStats,
