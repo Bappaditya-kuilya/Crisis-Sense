@@ -86,60 +86,91 @@ export function useControlRoomData(params: {
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const refreshIncidents = useCallback(async (includeRejected = true) => {
-    const data = await fetchIncidents(includeRejected);
-    setClusters(data.clusters);
-    setStats(data.counts);
-  }, []);
+  // Report failures through the same banner for every read/mutation instead of
+  // silently swallowing them or surfacing unhandled rejections in click handlers.
+  const runAction = useCallback(
+    async <T>(label: string, action: () => Promise<T>): Promise<T | null> => {
+      try {
+        return await action();
+      } catch (err) {
+        onError(err instanceof Error ? err.message : `Failed to ${label}.`);
+        return null;
+      }
+    },
+    [onError]
+  );
+
+  const refreshIncidents = useCallback(
+    async (includeRejected = true) => {
+      const data = await runAction("refresh incidents", () => fetchIncidents(includeRejected));
+      if (!data) return;
+      setClusters(data.clusters);
+      setStats(data.counts);
+    },
+    [runAction]
+  );
 
   const refreshIntakeRate = useCallback(() => {
-    void fetchIntakeRate24h().then(setIntakeRate).catch(() => {});
-  }, []);
+    void runAction("refresh intake rate", () => fetchIntakeRate24h()).then((rate) => {
+      if (rate) setIntakeRate(rate);
+    });
+  }, [runAction]);
 
   const refreshWeather = useCallback(async () => {
     setWeatherLoading(true);
-    try {
-      setWeather(await fetchCoastalWeather());
-    } catch {
-      // Keep prior snapshot on transient upstream outage
-    } finally {
-      setWeatherLoading(false);
-    }
-  }, []);
+    // Keep the prior snapshot on a transient upstream outage.
+    const snapshot = await runAction("refresh coastal weather", () => fetchCoastalWeather());
+    if (snapshot) setWeather(snapshot);
+    setWeatherLoading(false);
+  }, [runAction]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const [h, inc, ev, sim, rate, adv, resList, unitsList, wx] = await Promise.all([
-          fetchHealth(),
-          fetchIncidents(true),
-          fetchLatestEval(),
-          fetchSimulateNightMessages(),
-          fetchIntakeRate24h(),
-          fetchAdvisories(false),
-          fetchLiveResources(),
-          fetchRescueUnits(),
-          fetchCoastalWeather(),
-        ]);
-        if (!active) return;
-        setHealth(h);
-        setClusters(inc.clusters);
-        setStats(inc.counts);
-        setEvalSummary(ev);
-        onSimMessagesLoaded(sim);
-        setIntakeRate(rate);
-        setAdvisories(adv);
-        setLiveResources(resList);
-        setRescueUnits(unitsList);
-        setWeather(wx);
-      } catch (err) {
-        if (active) {
-          onError(err instanceof Error ? err.message : "Failed to initialize CrisisSense.");
-        }
-      } finally {
-        if (active) setLoading(false);
+      // These feeds are independent: one flaky upstream must not blank the whole
+      // command center. Load each slice separately and degrade gracefully.
+      const [h, inc, ev, sim, rate, adv, resList, unitsList, wx] = await Promise.allSettled([
+        fetchHealth(),
+        fetchIncidents(true),
+        fetchLatestEval(),
+        fetchSimulateNightMessages(),
+        fetchIntakeRate24h(),
+        fetchAdvisories(false),
+        fetchLiveResources(),
+        fetchRescueUnits(),
+        fetchCoastalWeather(),
+      ]);
+      if (!active) return;
+
+      if (h.status === "fulfilled") setHealth(h.value);
+      if (inc.status === "fulfilled") {
+        setClusters(inc.value.clusters);
+        setStats(inc.value.counts);
       }
+      if (ev.status === "fulfilled") setEvalSummary(ev.value);
+      if (sim.status === "fulfilled") onSimMessagesLoaded(sim.value);
+      if (rate.status === "fulfilled") setIntakeRate(rate.value);
+      if (adv.status === "fulfilled") setAdvisories(adv.value);
+      if (resList.status === "fulfilled") setLiveResources(resList.value);
+      if (unitsList.status === "fulfilled") setRescueUnits(unitsList.value);
+      if (wx.status === "fulfilled") setWeather(wx.value);
+
+      const labels = [
+        ["health", h],
+        ["incidents", inc],
+        ["benchmark", ev],
+        ["simulation scripts", sim],
+        ["intake rate", rate],
+        ["advisories", adv],
+        ["relief resources", resList],
+        ["rescue units", unitsList],
+        ["coastal weather", wx],
+      ] as const;
+      const failed = labels.filter(([, result]) => result.status === "rejected").map(([label]) => label);
+      if (failed.length > 0) {
+        onError(`Could not load ${failed.join(", ")}. Showing available data only.`);
+      }
+      setLoading(false);
     })();
     return () => {
       active = false;
@@ -149,9 +180,21 @@ export function useControlRoomData(params: {
   const realtime = useRealtimeStream({
     onIncidentsChanged: () => void refreshIncidents(true),
     onIntakeRateChanged: refreshIntakeRate,
-    onAdvisoriesChanged: () => void fetchAdvisories(false).then(setAdvisories).catch(() => {}),
-    onResourcesChanged: () => void fetchLiveResources().then(setLiveResources).catch(() => {}),
-    onUnitsChanged: () => void fetchRescueUnits().then(setRescueUnits).catch(() => {}),
+    onAdvisoriesChanged: () => {
+      void runAction("refresh advisories", () => fetchAdvisories(false)).then((list) => {
+        if (list) setAdvisories(list);
+      });
+    },
+    onResourcesChanged: () => {
+      void runAction("refresh relief resources", () => fetchLiveResources()).then((list) => {
+        if (list) setLiveResources(list);
+      });
+    },
+    onUnitsChanged: () => {
+      void runAction("refresh rescue units", () => fetchRescueUnits()).then((list) => {
+        if (list) setRescueUnits(list);
+      });
+    },
   });
 
   const submitTriage = useCallback(
@@ -161,13 +204,16 @@ export function useControlRoomData(params: {
       image_data_url?: string;
       image_label?: string;
     }) => {
-      const res = await submitTriageMessages({
-        messages: input.messages,
-        source_channel: input.source_channel,
-        force_fallback: forceFallback,
-        image_data_url: input.image_data_url,
-        image_label: input.image_label,
-      });
+      const res = await runAction("submit triage", () =>
+        submitTriageMessages({
+          messages: input.messages,
+          source_channel: input.source_channel,
+          force_fallback: forceFallback,
+          image_data_url: input.image_data_url,
+          image_label: input.image_label,
+        })
+      );
+      if (!res) return null;
       setStats(res.stats);
       if (res.intake_rate) setIntakeRate(res.intake_rate);
       onAnnounce(
@@ -176,7 +222,7 @@ export function useControlRoomData(params: {
       await refreshIncidents(true);
       return res.processed[0] ?? null;
     },
-    [forceFallback, onAnnounce, refreshIncidents]
+    [forceFallback, onAnnounce, refreshIncidents, runAction]
   );
 
   const verifyIncident = useCallback(
@@ -192,7 +238,8 @@ export function useControlRoomData(params: {
       };
       note?: string;
     }) => {
-      const res = await verifyIncidentApi(input);
+      const res = await runAction("verify incident", () => verifyIncidentApi(input));
+      if (!res) return;
       setStats(res.stats);
       onAnnounce(
         `Incident ${res.cluster.location ?? "unlocated"} marked as ${res.cluster.verification_status}.`
@@ -204,12 +251,13 @@ export function useControlRoomData(params: {
         summary: `${input.action.toUpperCase()} incident ${res.cluster.location ?? "unlocated"} (${res.cluster.urgency})`,
       });
     },
-    [cloudSync, onAnnounce, refreshIncidents]
+    [cloudSync, onAnnounce, refreshIncidents, runAction]
   );
 
   const approvePlan = useCallback(
     async (id: string, approved: boolean) => {
-      const res = await approvePlanApi({ id, approved });
+      const res = await runAction("update resource plan", () => approvePlanApi({ id, approved }));
+      if (!res) return;
       setStats(res.stats);
       onAnnounce(
         `Resource plan ${approved ? "approved" : "revoked"} for ${res.cluster.location ?? "incident"}.`
@@ -221,7 +269,7 @@ export function useControlRoomData(params: {
         summary: `${approved ? "Approved" : "Revoked"} suggested resource plan for ${res.cluster.location ?? id}`,
       });
     },
-    [cloudSync, onAnnounce, refreshIncidents]
+    [cloudSync, onAnnounce, refreshIncidents, runAction]
   );
 
   const publishAdvisory = useCallback(
@@ -236,7 +284,8 @@ export function useControlRoomData(params: {
       body_bn: string;
       published_by: string;
     }) => {
-      const res = await publishAdvisoryApi(input);
+      const res = await runAction("publish advisory", () => publishAdvisoryApi(input));
+      if (!res) return;
       setAdvisories(res.advisories);
       cloudSync.syncAdvisory(res.advisory);
       cloudSync.logActionToCloud({
@@ -245,16 +294,17 @@ export function useControlRoomData(params: {
         summary: `Published ${res.advisory.severity} for ${res.advisory.target_block}`,
       });
     },
-    [cloudSync]
+    [cloudSync, runAction]
   );
 
   const toggleAdvisory = useCallback(
     async (id: string, active: boolean) => {
-      const res = await toggleAdvisoryApi(id, active);
+      const res = await runAction("update advisory", () => toggleAdvisoryApi(id, active));
+      if (!res) return;
       setAdvisories(res.advisories);
       cloudSync.syncAdvisoryToggle(id, active);
     },
-    [cloudSync]
+    [cloudSync, runAction]
   );
 
   const updateResource = useCallback(
@@ -263,7 +313,8 @@ export function useControlRoomData(params: {
       occupied_count?: number;
       status?: LiveResourceOperationalStatus;
     }) => {
-      const res = await updateLiveResourceApi(input);
+      const res = await runAction("update relief resource", () => updateLiveResourceApi(input));
+      if (!res) return;
       setLiveResources(res.resources);
       cloudSync.syncResource(res.resource);
       cloudSync.logActionToCloud({
@@ -272,7 +323,7 @@ export function useControlRoomData(params: {
         summary: `${res.resource.name}: ${res.resource.occupied_count}/${res.resource.total_capacity} (${res.resource.status})`,
       });
     },
-    [cloudSync]
+    [cloudSync, runAction]
   );
 
   const updateUnit = useCallback(
@@ -281,7 +332,8 @@ export function useControlRoomData(params: {
       status: RescueUnitStatus;
       assigned_location?: string | null;
     }) => {
-      const res = await updateRescueUnitApi(input);
+      const res = await runAction("update rescue unit", () => updateRescueUnitApi(input));
+      if (!res) return;
       setRescueUnits(res.units);
       cloudSync.syncUnit(res.unit);
       cloudSync.logActionToCloud({
@@ -290,22 +342,24 @@ export function useControlRoomData(params: {
         summary: `${res.unit.callsign} set to ${res.unit.status}`,
       });
     },
-    [cloudSync]
+    [cloudSync, runAction]
   );
 
   const runBenchmark = useCallback(
     async (mode: "gemini" | "fallback", split: "dev" | "heldout" | "all" = "heldout") => {
-      setEvalSummary(await runEvalBenchmark(mode, split));
+      const summary = await runAction("run benchmark", () => runEvalBenchmark(mode, split));
+      if (summary) setEvalSummary(summary);
     },
-    []
+    [runAction]
   );
 
   const resetDemo = useCallback(async () => {
-    const res = await resetSeedIncidents();
+    const res = await runAction("reset demo data", () => resetSeedIncidents());
+    if (!res) return;
     setClusters(res.clusters);
     setStats(res.stats);
     if (res.intake_rate) setIntakeRate(res.intake_rate);
-  }, []);
+  }, [runAction]);
 
   return {
     health,

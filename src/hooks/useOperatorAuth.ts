@@ -139,18 +139,36 @@ export function useOperatorAuth(onError: (message: string) => void) {
     [operatorUser?.displayName]
   );
 
-  return {
-    operatorUser,
-    cloudConnected,
-    cloudAuditLogs,
-    operatorDisplayName,
-    operatorInitials,
-    signInOperator,
-    signOutOperator,
-    logActionToCloud,
-    syncAdvisory,
-    syncAdvisoryToggle,
-    syncResource,
-    syncUnit,
-  };
+  // Callers use this object in useCallback/useEffect dependency arrays — returning
+  // a fresh literal every render invalidates all of them.
+  return useMemo(
+    () => ({
+      operatorUser,
+      cloudConnected,
+      cloudAuditLogs,
+      operatorDisplayName,
+      operatorInitials,
+      signInOperator,
+      signOutOperator,
+      logActionToCloud,
+      syncAdvisory,
+      syncAdvisoryToggle,
+      syncResource,
+      syncUnit,
+    }),
+    [
+      operatorUser,
+      cloudConnected,
+      cloudAuditLogs,
+      operatorDisplayName,
+      operatorInitials,
+      signInOperator,
+      signOutOperator,
+      logActionToCloud,
+      syncAdvisory,
+      syncAdvisoryToggle,
+      syncResource,
+      syncUnit,
+    ]
+  );
 }
