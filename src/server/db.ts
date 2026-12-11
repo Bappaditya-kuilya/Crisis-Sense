@@ -1,16 +1,18 @@
 export { checkDbHealth, closeDb, getDb } from "./db/connection.ts";
 export {
-  approveResourcePlan,
   computeQueueStats,
   getClusterById,
   getIntakeRate24h,
   getLatestEvalSummary,
   listIncidentClusters,
   persistTriagedIncident,
-  resetIncidentsToSeed,
   saveEvalSummary,
-  verifyIncidentCluster,
 } from "./db/incidentsRepo.ts";
+export {
+  approveResourcePlan,
+  resetIncidentsToSeed,
+  verifyIncidentCluster,
+} from "./db/operatorActionsRepo.ts";
 export {
   createPublicAdvisory,
   listLiveReliefResources,

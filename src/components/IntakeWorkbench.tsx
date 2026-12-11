@@ -1,3 +1,9 @@
+/**
+ * Operator intake workbench: single-message triage (text, voice dictation, or
+ * field photo), bulk paste triage, and the Simulate Night replay tab. Voice
+ * and bulk/photo parsing live in dedicated hooks/utils.
+ */
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   Camera,

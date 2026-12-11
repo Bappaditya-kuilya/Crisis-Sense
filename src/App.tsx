@@ -1,3 +1,8 @@
+/**
+ * CrisisSense application shell: mode routing (control room vs citizen SOS),
+ * global state wiring via data/auth/simulation hooks, and section composition.
+ */
+
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import type { SimulateNightMessage, Urgency } from "./types/incident";

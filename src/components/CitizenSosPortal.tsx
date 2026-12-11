@@ -1,3 +1,9 @@
+/**
+ * Citizen-facing SOS portal (public mode): emergency report form with GPS
+ * landmark capture, voice dictation, SMS-gateway simulation, live advisories,
+ * and nearest-relief finder.
+ */
+
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
