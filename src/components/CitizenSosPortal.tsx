@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,7 +9,6 @@ import {
   Info,
   Loader2,
   MapPin,
-  Megaphone,
   Mic,
   MicOff,
   Navigation,
@@ -32,13 +31,16 @@ import {
   COASTAL_LANDMARKS,
   computeNearestReliefRoutes,
   computeOccupancyPct,
-  findNearestCoastalLandmark,
   haversineDistanceKm,
 } from "../utils/reliefResources";
 import { queryGoogleMapsGrounding } from "../lib/api";
 import { sanitizeExternalMapsUrl } from "../utils/safeUrl";
 import { CoastalWeatherWidget } from "./CoastalWeatherWidget";
 import { SmsGatewaySimulator } from "./SmsGatewaySimulator";
+import { SosAdvisoriesSection } from "./citizenSosSections";
+import { useGeolocationCapture } from "../hooks/useGeolocationCapture";
+import { useSpeechDictation } from "../hooks/useSpeechDictation";
+import { composeSosMessage } from "../utils/sosMessage";
 
 interface CitizenSosPortalProps {
   uiLang: UiLanguage;
@@ -80,17 +82,6 @@ const HAZARD_PRESETS = [
   },
 ];
 
-interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
 export function CitizenSosPortal({
   uiLang,
   onUiLangChange,
@@ -105,33 +96,32 @@ export function CitizenSosPortal({
   const [intakeChannel, setIntakeChannel] = useState<"web" | "sms">("web");
   const [selectedLandmark, setSelectedLandmark] = useState(COASTAL_LANDMARKS[0].name);
   const [customLocation, setCustomLocation] = useState("");
-  const [gpsCoords, setGpsCoords] = useState<{
-    lat: number;
-    lng: number;
-    snappedNote: string;
-  } | null>(null);
-  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const gps = useGeolocationCapture({ onLandmarkLocked: setSelectedLandmark });
   const [peopleCount, setPeopleCount] = useState("4");
   const [hasInjury, setHasInjury] = useState(false);
   const [messageText, setMessageText] = useState("");
-  const [listening, setListening] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<IncidentCluster | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [mapsLoading, setMapsLoading] = useState(false);
   const [mapsResult, setMapsResult] = useState<MapsGroundingResponse | null>(null);
   const [mapsError, setMapsError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const voice = useSpeechDictation({
+    lang: uiLang === "hi" ? "hi-IN" : uiLang === "bn" ? "bn-IN" : "en-IN",
+    onTranscript: (text) => setMessageText((prev) => (prev ? `${prev} ${text}` : text)),
+    onUnavailable: () =>
+      setFormError("Voice dictation is unavailable in this browser. Type your message below."),
+  });
 
   const activeAdvisories = useMemo(() => advisories.filter((a) => a.active), [advisories]);
 
   // Reference coordinates for nearest-shelter finder (GPS if granted, else chosen coastal landmark)
   const referenceCoords = useMemo(() => {
-    if (gpsCoords) return { lat: gpsCoords.lat, lng: gpsCoords.lng };
+    if (gps.coords) return { lat: gps.coords.lat, lng: gps.coords.lng };
     const found =
       COASTAL_LANDMARKS.find((l) => l.name === selectedLandmark) ?? COASTAL_LANDMARKS[0];
     return { lat: found.lat, lng: found.lng };
-  }, [gpsCoords, selectedLandmark]);
+  }, [gps.coords, selectedLandmark]);
 
   const nearestLegs = useMemo(
     () => computeNearestReliefRoutes(referenceCoords.lat, referenceCoords.lng, resources),
@@ -150,65 +140,6 @@ export function CitizenSosPortal({
       .slice(0, 6);
   }, [referenceCoords, resources]);
 
-  const handleRequestGps = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus("Browser GPS unavailable. Select your nearest coastal landmark below.");
-      return;
-    }
-    setGpsStatus("Locating via device GPS...");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords;
-        const snapped = findNearestCoastalLandmark(latitude, longitude);
-        setSelectedLandmark(snapped.landmark.name);
-        setGpsCoords({
-          lat: latitude,
-          lng: longitude,
-          snappedNote: `Nearest landmark: ${snapped.landmark.name} (${snapped.distanceKm} km)`,
-        });
-        setGpsStatus(`GPS locked · Nearest coastal hub: ${snapped.landmark.name}`);
-      },
-      () => {
-        setGpsStatus(
-          "GPS permission denied or unavailable. Please pick your block/landmark manually.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
-  };
-
-  const toggleVoice = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setFormError("Voice dictation is unavailable in this browser. Type your message below.");
-      return;
-    }
-    const rec = new SpeechRec();
-    rec.lang = uiLang === "hi" ? "hi-IN" : uiLang === "bn" ? "bn-IN" : "en-IN";
-    rec.continuous = false;
-    rec.interimResults = false;
-    rec.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript ?? "";
-      if (transcript) {
-        setMessageText((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      }
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    recognitionRef.current = rec;
-    setListening(true);
-    rec.start();
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -218,13 +149,12 @@ export function CitizenSosPortal({
       return;
     }
 
-    const locPhrase = customLocation.trim() || selectedLandmark;
-    const peoplePhrase =
-      peopleCount.trim() && Number.parseInt(peopleCount, 10) > 0
-        ? `${Number.parseInt(peopleCount, 10)} people affected.`
-        : "";
-    const injuryPhrase = hasInjury ? "Injured person needs urgent medical ambulance." : "";
-    const composed = `SOS near ${locPhrase}: ${trimmed} ${peoplePhrase} ${injuryPhrase}`.trim();
+    const composed = composeSosMessage({
+      message: trimmed,
+      location: customLocation.trim() || selectedLandmark,
+      peopleCount,
+      hasInjury,
+    });
 
     setSubmitting(true);
     try {
@@ -376,55 +306,7 @@ export function CitizenSosPortal({
         </section>
 
         {/* Active Public Flood / Evacuation Advisories */}
-        {activeAdvisories.length > 0 && (
-          <section
-            aria-label="Active Public Advisories"
-            data-testid="citizen-active-advisories"
-            className="rounded-2xl bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 p-4 space-y-2.5"
-          >
-            <div className="flex items-center gap-2 font-display text-[14.5px] font-bold text-rose-900 dark:text-rose-200">
-              <Megaphone className="w-4 h-4 text-[#E54D3D]" aria-hidden="true" />
-              <span>Active Evacuation &amp; Flood Advisories ({activeAdvisories.length})</span>
-            </div>
-            <div className="space-y-2">
-              {activeAdvisories.slice(0, 3).map((adv) => {
-                const title =
-                  uiLang === "hi"
-                    ? adv.title_hi || adv.title_en
-                    : uiLang === "bn"
-                      ? adv.title_bn || adv.title_en
-                      : adv.title_en;
-                const body =
-                  uiLang === "hi"
-                    ? adv.body_hi || adv.body_en
-                    : uiLang === "bn"
-                      ? adv.body_bn || adv.body_en
-                      : adv.body_en;
-                return (
-                  <div
-                    key={adv.id}
-                    className="rounded-xl bg-white/90 dark:bg-[#111827]/90 border border-rose-200/70 dark:border-rose-500/20 px-3.5 py-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                      <span className="font-bold text-rose-700 dark:text-rose-300 uppercase">
-                        {adv.severity} · {adv.target_block}
-                      </span>
-                      <span className="font-mono text-slate-500 dark:text-slate-400">
-                        {adv.published_by}
-                      </span>
-                    </div>
-                    <div className="mt-1 font-semibold text-[13.5px] text-slate-900 dark:text-slate-100">
-                      {title}
-                    </div>
-                    <p className="mt-0.5 text-[12.5px] text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {body}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        <SosAdvisoriesSection advisories={activeAdvisories} uiLang={uiLang} />
 
         {/* Two-column Citizen SOS Form + Nearest Open Relief Finder */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -527,7 +409,7 @@ export function CitizenSosPortal({
                       </label>
                       <button
                         type="button"
-                        onClick={handleRequestGps}
+                        onClick={gps.request}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121720] dark:bg-slate-100 text-white dark:text-slate-950 text-[11.5px] font-semibold hover:bg-slate-800 dark:hover:bg-white transition-colors"
                       >
                         <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
@@ -541,7 +423,7 @@ export function CitizenSosPortal({
                         value={selectedLandmark}
                         onChange={(e) => {
                           setSelectedLandmark(e.target.value);
-                          setGpsCoords(null);
+                          gps.clearCoords();
                         }}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] text-slate-900 dark:text-slate-100"
                       >
@@ -562,9 +444,9 @@ export function CitizenSosPortal({
                       />
                     </div>
 
-                    {gpsStatus && (
+                    {gps.status && (
                       <p className="text-[11.5px] font-medium text-sky-800 dark:text-sky-300">
-                        {gpsStatus}
+                        {gps.status}
                       </p>
                     )}
                   </div>
@@ -599,19 +481,19 @@ export function CitizenSosPortal({
                       </label>
                       <button
                         type="button"
-                        onClick={toggleVoice}
+                        onClick={voice.toggle}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
-                          listening
+                          voice.listening
                             ? "bg-[#E54D3D] text-white"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
                         }`}
                       >
-                        {listening ? (
+                        {voice.listening ? (
                           <MicOff className="w-3.5 h-3.5" />
                         ) : (
                           <Mic className="w-3.5 h-3.5" />
                         )}
-                        <span>{listening ? "Stop Mic" : "Speak SOS"}</span>
+                        <span>{voice.listening ? "Stop Mic" : "Speak SOS"}</span>
                       </button>
                     </div>
 
