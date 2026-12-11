@@ -6,6 +6,12 @@ COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
+
+# Frontend env vars are baked in at build time (Vite).
+ARG VITE_GOOGLE_MAPS_API_KEY=
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY \
+    NODE_ENV=production
+
 RUN npm run build
 
 FROM node:22-slim AS runtime

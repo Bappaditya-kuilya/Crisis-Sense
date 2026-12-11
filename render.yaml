@@ -1,0 +1,22 @@
+# Render Blueprint — full-stack CrisisSense (Docker + persistent disk for SQLite).
+# Create via Render dashboard: New → Blueprint → pick this repo, then set the
+# sync:false env vars when prompted. URL: https://crisissense-v2.onrender.com
+services:
+  - type: web
+    name: crisissense-v2
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    disk:
+      name: crisissense-data
+      mountPath: /app/data
+      sizeGB: 1
+    healthCheckPath: /api/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false
