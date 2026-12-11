@@ -105,11 +105,15 @@ export function GoogleRealtimeMap({
     return () => window.removeEventListener("gmp-quota-exceeded", onQuota);
   }, []);
 
-  useEffect(() => {
+  // Sync external selection into focus state during render (React-recommended
+  // alternative to an effect).
+  const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId);
+  if (selectedClusterId !== prevSelectedClusterId) {
+    setPrevSelectedClusterId(selectedClusterId);
     if (selectedClusterId) {
       setFocusedClusterId(selectedClusterId);
     }
-  }, [selectedClusterId]);
+  }
 
   const liveResources = useMemo(
     () => (resources && resources.length > 0 ? resources : toFallbackLiveResources()),

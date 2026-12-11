@@ -23,6 +23,9 @@ export function useSimulationReplay({ onDispatchMessage }: UseSimulationReplayPa
       const msg = simMessages[simIndex];
       await onDispatchMessage(msg);
       setSimIndex((prev) => prev + 1);
+      if (simIndex + 1 >= simMessages.length) {
+        setSimRunning(false);
+      }
     } catch {
       setSimRunning(false);
     } finally {
@@ -32,10 +35,7 @@ export function useSimulationReplay({ onDispatchMessage }: UseSimulationReplayPa
 
   useEffect(() => {
     if (!simRunning) return;
-    if (simIndex >= simMessages.length) {
-      setSimRunning(false);
-      return;
-    }
+    if (simIndex >= simMessages.length) return;
     const delayMs = simSpeed === 2 ? 1200 : 2500;
     const timer = setTimeout(() => {
       void stepSimulation();

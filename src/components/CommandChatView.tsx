@@ -270,8 +270,8 @@ export function CommandChatView({ stats, resources, geminiConnected }: CommandCh
       .map((m) => ({ role: m.role, text: m.text }));
 
     const nowIso = new Date().toISOString();
-    const userMsgId = `u-${Date.now().toString(36)}`;
-    const modelMsgId = `m-${(Date.now() + 1).toString(36)}`;
+    const userMsgId = `u-${crypto.randomUUID().slice(0, 8)}`;
+    const modelMsgId = `m-${crypto.randomUUID().slice(0, 8)}`;
 
     const userMsg: ChatMessageItem = {
       id: userMsgId,

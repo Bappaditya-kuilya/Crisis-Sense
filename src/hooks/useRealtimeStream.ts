@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeEventPayload } from "../types/incident";
 import type { NotificationFeedItem } from "../components/NotificationCenterDrawer";
+import { useLatestRef } from "./useLatestRef";
 
 export interface LiveAlertToast {
   id: string;
@@ -70,11 +71,8 @@ export function useRealtimeStream(callbacks: UseRealtimeStreamCallbacks) {
   const [liveToast, setLiveToast] = useState<LiveAlertToast | null>(null);
 
   const seenEventIdsRef = useRef<Set<string>>(new Set());
-  const soundEnabledRef = useRef(soundEnabled);
-  soundEnabledRef.current = soundEnabled;
-
-  const callbacksRef = useRef(callbacks);
-  callbacksRef.current = callbacks;
+  const soundEnabledRef = useLatestRef(soundEnabled);
+  const callbacksRef = useLatestRef(callbacks);
 
   useEffect(() => {
     if (typeof EventSource === "undefined") return;
@@ -165,7 +163,7 @@ export function useRealtimeStream(callbacks: UseRealtimeStreamCallbacks) {
       source.close();
       setSseConnected(false);
     };
-  }, []);
+  }, [callbacksRef, soundEnabledRef]);
 
   useEffect(() => {
     if (!liveToast) return;

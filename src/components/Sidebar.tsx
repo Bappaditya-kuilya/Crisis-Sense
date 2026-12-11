@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -65,11 +65,15 @@ export function Sidebar({
 }: SidebarProps) {
   const [extrasOpen, setExtrasOpen] = useState(() => EXTRA_SECTIONS.has(activeSection));
 
-  useEffect(() => {
+  // Auto-expand when navigating to a section nested inside "Extras" — via
+  // render-phase state adjustment instead of an effect.
+  const [prevActiveSection, setPrevActiveSection] = useState(activeSection);
+  if (activeSection !== prevActiveSection) {
+    setPrevActiveSection(activeSection);
     if (EXTRA_SECTIONS.has(activeSection)) {
       setExtrasOpen(true);
     }
-  }, [activeSection]);
+  }
 
   const coreItems: Array<{
     id: NavSection;

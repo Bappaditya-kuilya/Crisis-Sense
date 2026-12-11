@@ -81,7 +81,9 @@ export default function App() {
     onAnnounce: setLiveAnnouncement,
     onError: setErrorBanner,
   });
-  submitTriageRef.current = data.submitTriage;
+  useEffect(() => {
+    submitTriageRef.current = data.submitTriage;
+  });
 
   const switchMode = useCallback((next: "control" | "sos") => {
     setAppMode(next);

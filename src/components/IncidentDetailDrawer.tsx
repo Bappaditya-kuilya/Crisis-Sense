@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -55,15 +55,19 @@ export function IncidentDetailDrawer({
   const [editUrgency, setEditUrgency] = useState<Urgency>("High");
   const [editNote, setEditNote] = useState("");
 
-  useEffect(() => {
-    if (!cluster) return;
+  // Reset the edit form when a different incident is opened. Keyed on the
+  // cluster id (not object identity) so background refreshes don't wipe
+  // in-progress operator edits. Render-phase adjustment per React docs.
+  const [prevClusterId, setPrevClusterId] = useState<string | null>(null);
+  if (cluster && cluster.id !== prevClusterId) {
+    setPrevClusterId(cluster.id);
     setEditing(false);
     setEditLocation(cluster.location ?? "");
     setEditPeople(cluster.people_count !== null ? String(cluster.people_count) : "");
     setEditInjuries(cluster.injuries ?? "");
     setEditUrgency(cluster.urgency);
     setEditNote("");
-  }, [cluster]);
+  }
 
   const panelRef = useRef<HTMLDivElement | null>(null);
 

@@ -120,17 +120,18 @@ export function useOperatorAuth(onError: (message: string) => void) {
   }, []);
 
   const operatorDisplayName = operatorUser?.displayName || "Purba Medinipur Control Room";
+  const displayName = operatorUser?.displayName ?? null;
   const operatorInitials = useMemo(
     () =>
-      operatorUser?.displayName
-        ? operatorUser.displayName
+      displayName
+        ? displayName
             .split(" ")
             .map((part) => part[0])
             .join("")
             .slice(0, 2)
             .toUpperCase()
         : "OP",
-    [operatorUser?.displayName],
+    [displayName],
   );
 
   // Callers use this object in useCallback/useEffect dependency arrays — returning

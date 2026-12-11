@@ -52,14 +52,11 @@ export function VoiceWaveformVisualizer({
     }
   }, [active, interimTranscript]);
 
-  // Elapsed capture timer
+  // Elapsed capture timer. Displayed value is derived (`active ? elapsedSec : 0`)
+  // instead of resetting state synchronously inside the effect.
   useEffect(() => {
-    if (!active) {
-      setElapsedSec(0);
-      return;
-    }
+    if (!active) return;
     const startedAt = Date.now();
-    setElapsedSec(0);
     const interval = setInterval(() => {
       setElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
     }, 500);
@@ -69,9 +66,9 @@ export function VoiceWaveformVisualizer({
   // Live Web Audio AnalyserNode + graceful synthetic speech-cadence animation loop
   useEffect(() => {
     if (!active) {
-      const idle = Array.from({ length: DEFAULT_WAVEFORM_BARS }, () => MIN_BAR_LEVEL);
-      barsRef.current = idle;
-      setBars(idle);
+      // Reset only the ref mirror; the rendered panel unmounts while inactive
+      // and the animation loop overwrites `bars` on the next active session.
+      barsRef.current = Array.from({ length: DEFAULT_WAVEFORM_BARS }, () => MIN_BAR_LEVEL);
       return;
     }
 
@@ -245,7 +242,7 @@ export function VoiceWaveformVisualizer({
                   data-testid="voice-elapsed-timer"
                   className="font-mono text-[11.5px] font-bold text-white tabular-nums"
                 >
-                  {formatVoiceElapsed(elapsedSec)}
+                  {formatVoiceElapsed(active ? elapsedSec : 0)}
                 </span>
                 <button
                   type="button"

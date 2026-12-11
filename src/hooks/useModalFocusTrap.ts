@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
+import { useLatestRef } from "./useLatestRef";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -23,8 +24,7 @@ interface UseModalFocusTrapOptions {
  * - Cycles Tab / Shift+Tab within the dialog container
  */
 export function useModalFocusTrap({ open, onClose, containerRef }: UseModalFocusTrapOptions): void {
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const onCloseRef = useLatestRef(onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -87,5 +87,5 @@ export function useModalFocusTrap({ open, onClose, containerRef }: UseModalFocus
         previouslyFocused.focus();
       }
     };
-  }, [open, containerRef]);
+  }, [open, containerRef, onCloseRef]);
 }

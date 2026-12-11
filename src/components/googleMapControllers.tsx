@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import type { IncidentCluster, LiveReliefResource } from "../types/incident";
 import type { ReliefResourceType, ReliefRouteLeg } from "../utils/reliefResources";
+import { useLatestRef } from "../hooks/useLatestRef";
 
 /**
  * Imperative Google Maps controllers (traffic layer, relief corridors, camera sync)
@@ -66,8 +67,7 @@ export function ReliefCorridorPolylines({
 
   // Read the latest route inside the effect while keeping the primitive key as the
   // sole trigger — re-creating overlays on every parent render is expensive.
-  const latestRouteRef = useRef({ routedCluster, routeLegs });
-  latestRouteRef.current = { routedCluster, routeLegs };
+  const latestRouteRef = useLatestRef({ routedCluster, routeLegs });
 
   useEffect(() => {
     polylinesRef.current.forEach((line) => line.setMap(null));
@@ -124,7 +124,7 @@ export function ReliefCorridorPolylines({
       polylinesRef.current.forEach((line) => line.setMap(null));
       polylinesRef.current = [];
     };
-  }, [map, mapsLib, routeKey]); // primitive routeKey prevents re-creating overlays unnecessarily
+  }, [map, mapsLib, routeKey, latestRouteRef]); // primitive routeKey prevents re-creating overlays unnecessarily
 
   return null;
 }

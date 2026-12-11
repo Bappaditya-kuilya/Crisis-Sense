@@ -25,6 +25,7 @@ import {
   createReliefIcon,
 } from "./verifiedMapMarkers";
 import { GoogleRealtimeMap } from "./GoogleRealtimeMap";
+import { useLatestRef } from "../hooks/useLatestRef";
 
 const GOOGLE_MAPS_API_KEY = (
   (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || ""
@@ -112,10 +113,8 @@ function OsmLeafletVerifiedMap({
   const knownIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const arrivalTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const onSelectRef = useRef(onSelectCluster);
-  onSelectRef.current = onSelectCluster;
-  const compactRef = useRef(compact);
-  compactRef.current = compact;
+  const onSelectRef = useLatestRef(onSelectCluster);
+  const compactRef = useLatestRef(compact);
 
   const [showReliefResources, setShowReliefResources] = useState(false);
   const [routedClusterId, setRoutedClusterId] = useState<string | null>(null);
@@ -126,8 +125,7 @@ function OsmLeafletVerifiedMap({
     Array<{ cluster: IncidentCluster; el: HTMLElement; index: number }>
   >([]);
 
-  const focusedClusterIdRef = useRef<string | null>(focusedClusterId);
-  focusedClusterIdRef.current = focusedClusterId;
+  const focusedClusterIdRef = useLatestRef(focusedClusterId);
 
   const flyToClusterSmoothly = (cluster: IncidentCluster) => {
     const map = mapRef.current;
@@ -162,8 +160,7 @@ function OsmLeafletVerifiedMap({
       map.setView(shiftedCenter, flyCfg.targetZoom, { animate: false });
     }
   };
-  const flyToClusterRef = useRef(flyToClusterSmoothly);
-  flyToClusterRef.current = flyToClusterSmoothly;
+  const flyToClusterRef = useLatestRef(flyToClusterSmoothly);
 
   const liveResources = useMemo(
     () => (resources && resources.length > 0 ? resources : toFallbackLiveResources()),
@@ -237,6 +234,16 @@ function OsmLeafletVerifiedMap({
   }, []);
 
   // Sync external incident selection (e.g. clicking an incident card) with map focus glow & zoom
+  // Sync external selection into focus state during render (React-recommended
+  // alternative to an effect); the effect below only performs the map flight.
+  const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId);
+  if (selectedClusterId !== prevSelectedClusterId) {
+    setPrevSelectedClusterId(selectedClusterId);
+    if (selectedClusterId && verifiedClusters.some((c) => c.id === selectedClusterId)) {
+      setFocusedClusterId(selectedClusterId);
+    }
+  }
+
   const lastSyncedExternalIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedClusterId) {
@@ -247,9 +254,8 @@ function OsmLeafletVerifiedMap({
     const target = verifiedClusters.find((c) => c.id === selectedClusterId);
     if (!target) return;
     lastSyncedExternalIdRef.current = selectedClusterId;
-    setFocusedClusterId(target.id);
     flyToClusterRef.current(target);
-  }, [selectedClusterId, verifiedClusters]);
+  }, [selectedClusterId, verifiedClusters, flyToClusterRef]);
 
   // Verified incident markers layer (stable Leaflet markers with React Framer Motion portals)
   useEffect(() => {
@@ -359,7 +365,7 @@ function OsmLeafletVerifiedMap({
     });
 
     setMarkerPortals(nextPortals);
-  }, [verifiedClusters, newArrivalIds]);
+  }, [verifiedClusters, newArrivalIds, flyToClusterRef, focusedClusterIdRef, onSelectRef]);
 
   // Keep selected marker elevated above neighbors without rebuilding popup DOM nodes
   useEffect(() => {
