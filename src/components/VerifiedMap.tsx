@@ -17,13 +17,12 @@ import {
 } from "../utils/markerArrival";
 import { IncidentMapMarkerPin } from "./IncidentMapMarkerPin";
 import {
-  RELIEF_STYLE,
-  URGENCY_COLOR,
   buildIncidentPopup,
   buildReliefPopup,
   createEmptyIncidentIcon,
   createReliefIcon,
 } from "./verifiedMapMarkers";
+import { RELIEF_STYLE, URGENCY_COLOR } from "./mapStyles";
 import { GoogleRealtimeMap } from "./GoogleRealtimeMap";
 import { useLatestRef } from "../hooks/useLatestRef";
 

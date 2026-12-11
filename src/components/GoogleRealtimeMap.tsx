@@ -40,18 +40,14 @@ import { IncidentMapMarkerPin } from "./IncidentMapMarkerPin";
 import {
   CameraSyncController,
   LiveTrafficController,
+  ReliefCorridorPolylines,
+} from "./googleMapControllers";
+import {
   GMP_ATTRIBUTION_IDS,
   PURBA_MEDINIPUR_CENTER,
   RELIEF_STYLE,
-  ReliefCorridorPolylines,
-} from "./googleMapControllers";
-
-const URGENCY_COLOR: Record<Urgency, string> = {
-  Critical: "#E54D3D",
-  High: "#F59E0B",
-  Medium: "#3B82F6",
-  Low: "#94A3B8",
-};
+  URGENCY_COLOR,
+} from "./mapStyles";
 
 type GoogleMapTypeOption = "roadmap" | "hybrid" | "terrain";
 

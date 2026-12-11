@@ -2,26 +2,14 @@
 import { useEffect, useRef } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import type { IncidentCluster, LiveReliefResource } from "../types/incident";
-import type { ReliefResourceType, ReliefRouteLeg } from "../utils/reliefResources";
+import type { ReliefRouteLeg } from "../utils/reliefResources";
 import { useLatestRef } from "../hooks/useLatestRef";
+import { PURBA_MEDINIPUR_CENTER, RELIEF_STYLE } from "./mapStyles";
 
 /**
- * Imperative Google Maps controllers (traffic layer, relief corridors, camera sync)
- * plus the shared map constants. Split out of GoogleRealtimeMap so the main
- * component stays focused on layout and state.
+ * Imperative Google Maps controllers (traffic layer, relief corridors, camera sync).
+ * Split out of GoogleRealtimeMap so the main component stays focused on layout and state.
  */
-
-export const RELIEF_STYLE: Record<
-  ReliefResourceType,
-  { color: string; symbol: string; typeBadge: string }
-> = {
-  hospital: { color: "#10B981", symbol: "+", typeBadge: "Hospital" },
-  shelter: { color: "#0EA5E9", symbol: "S", typeBadge: "Flood Shelter" },
-  supply: { color: "#8B5CF6", symbol: "R", typeBadge: "Supply Station" },
-};
-
-export const PURBA_MEDINIPUR_CENTER = { lat: 22.05, lng: 87.92 };
-export const GMP_ATTRIBUTION_IDS = ["gmp_mcp_codeassist_v1_aistudio"];
 
 /**
  * Imperative Google Maps TrafficLayer controller (stored in useRef per GMP React guidelines).
