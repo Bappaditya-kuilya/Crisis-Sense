@@ -11,15 +11,15 @@ export default tseslint.config(
   },
   firebaseRulesPlugin.configs["flat/recommended"],
   ...tseslint.configs.recommended.map((config) => ({ ...config, files: tsFiles })),
+  // Full React Compiler ruleset (rules-of-hooks, exhaustive-deps, refs, purity,
+  // set-state-in-effect, preserve-manual-memoization) — kept at zero findings.
+  reactHooks.configs.flat["recommended-latest"],
   {
     files: tsFiles,
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },
-    plugins: { "react-hooks": reactHooks },
     rules: {
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": [
         "warn",

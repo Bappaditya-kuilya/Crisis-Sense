@@ -19,6 +19,9 @@ import {
 import type { SimulateNightMessage } from "../types/incident";
 import type { UiDictionary } from "../i18n/translations";
 import { VoiceWaveformVisualizer } from "./VoiceWaveformVisualizer";
+import { useVoiceDictation } from "../hooks/useVoiceDictation";
+import { parseBulkMessages } from "../utils/bulkMessages";
+import { readFileAsDataUrl, validatePhotoFile } from "../utils/photoIntake";
 
 interface IntakeWorkbenchProps {
   onSubmitMessages: (params: {
@@ -94,24 +97,6 @@ const DEMO_VOICE_PHRASES: Record<"en-IN" | "hi-IN" | "bn-IN", string[]> = {
   ],
 };
 
-interface SpeechRecognitionResultItem {
-  isFinal?: boolean;
-  0: { transcript: string };
-}
-
-interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult:
-    | ((event: { resultIndex?: number; results: ArrayLike<SpeechRecognitionResultItem> }) => void)
-    | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
 export function IntakeWorkbench({
   onSubmitMessages,
   simMessages,
@@ -127,14 +112,19 @@ export function IntakeWorkbench({
   t,
 }: IntakeWorkbenchProps) {
   const [tab, setTab] = useState<"single" | "bulk" | "simulate">(initialTab);
+  // External tab changes (modal switcher) sync during render, per React docs.
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
   const [singleText, setSingleText] = useState("");
   const [bulkText, setBulkText] = useState("");
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN" | "bn-IN">("en-IN");
-  const [listening, setListening] = useState(false);
-  const [voiceDemoActive, setVoiceDemoActive] = useState(false);
-  const [interimTranscript, setInterimTranscript] = useState("");
-  const [usedVoiceDictation, setUsedVoiceDictation] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const voice = useVoiceDictation({
+    lang: voiceLang,
+    onAppendText: (chunk) => setSingleText((prev) => (prev ? `${prev} ${chunk}` : chunk)),
+  });
   const [attachedPhoto, setAttachedPhoto] = useState<{ dataUrl: string; label: string } | null>(
     null,
   );
@@ -142,156 +132,42 @@ export function IntakeWorkbench({
   const [extrasOpen, setExtrasOpen] = useState(autoStartVoice);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const demoTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
-
-  const clearDemoTimers = () => {
-    demoTimersRef.current.forEach((timer) => clearTimeout(timer));
-    demoTimersRef.current = [];
-  };
-
-  const stopVoice = () => {
-    clearDemoTimers();
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
-    setListening(false);
-    setVoiceDemoActive(false);
-    setInterimTranscript("");
-  };
-
-  const startVoiceDemoCapture = () => {
-    stopVoice();
-    setVoiceNotice(null);
-    setListening(true);
-    setVoiceDemoActive(true);
-    setUsedVoiceDictation(true);
-
-    const phrases = DEMO_VOICE_PHRASES[voiceLang];
-    phrases.forEach((phrase, idx) => {
-      const interimTimer = setTimeout(
-        () => {
-          setInterimTranscript(phrase);
-        },
-        idx * 1250 + 200,
-      );
-      const commitTimer = setTimeout(
-        () => {
-          setSingleText((prev) => (prev ? `${prev} ${phrase}` : phrase));
-          setInterimTranscript("");
-          if (idx === phrases.length - 1) {
-            setListening(false);
-            setVoiceDemoActive(false);
-          }
-        },
-        (idx + 1) * 1250,
-      );
-      demoTimersRef.current.push(interimTimer, commitTimer);
-    });
-  };
-
-  const toggleVoice = () => {
-    if (listening) {
-      stopVoice();
-      return;
-    }
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-
-    if (!SpeechRec) {
-      setVoiceNotice(
-        "Browser Web Speech API is unavailable here. Use Voice Demo Capture to test live waveform transcription, or type below.",
-      );
-      return;
-    }
-
-    setVoiceNotice(null);
-    setInterimTranscript("");
-    setVoiceDemoActive(false);
-    const rec = new SpeechRec();
-    rec.lang = voiceLang;
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.onresult = (event) => {
-      let finalChunk = "";
-      let liveInterim = "";
-      const startIdx = event.resultIndex ?? 0;
-      for (let i = startIdx; i < event.results.length; i++) {
-        const res = event.results[i];
-        const text = res?.[0]?.transcript ?? "";
-        if (!text) continue;
-        if (res.isFinal) {
-          finalChunk += `${text.trim()} `;
-        } else {
-          liveInterim += `${text} `;
-        }
-      }
-      setInterimTranscript(liveInterim.trim());
-      if (finalChunk.trim()) {
-        setUsedVoiceDictation(true);
-        setSingleText((prev) => (prev ? `${prev} ${finalChunk.trim()}` : finalChunk.trim()));
-      }
-    };
-    rec.onerror = (event) => {
-      setVoiceNotice(`Voice capture notice: ${event.error}`);
-      setListening(false);
-      setInterimTranscript("");
-    };
-    rec.onend = () => {
-      setListening(false);
-      setInterimTranscript("");
-    };
-    recognitionRef.current = rec;
-    setListening(true);
-    setUsedVoiceDictation(true);
-    rec.start();
-  };
-
-  useEffect(() => {
-    if (autoStartVoice && tab === "single") {
+  // Auto-open the extras panel when voice/photo inputs become active.
+  const autoOpenSignal = autoStartVoice || voice.listening || attachedPhoto !== null;
+  const [prevAutoOpenSignal, setPrevAutoOpenSignal] = useState(autoOpenSignal);
+  if (autoOpenSignal !== prevAutoOpenSignal) {
+    setPrevAutoOpenSignal(autoOpenSignal);
+    if (autoOpenSignal) {
       setExtrasOpen(true);
+    }
+  }
+
+  const autoStartedRef = useRef(false);
+  const { toggle: toggleVoice } = voice;
+  useEffect(() => {
+    if (autoStartVoice && tab === "single" && !autoStartedRef.current) {
+      autoStartedRef.current = true;
       toggleVoice();
     }
-    return () => {
-      clearDemoTimers();
-      recognitionRef.current?.stop();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStartVoice]);
+  }, [autoStartVoice, tab, toggleVoice]);
 
-  useEffect(() => {
-    if (listening || attachedPhoto) {
-      setExtrasOpen(true);
-    }
-  }, [listening, attachedPhoto]);
-
-  const handlePhotoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
-      setFeedback("Please attach a JPEG, PNG, or WebP disaster field photo.");
+    const validationError = validatePhotoFile(file);
+    if (validationError) {
+      setFeedback(validationError);
       return;
     }
-    if (file.size > 1_800_000) {
-      setFeedback("Photo must be under 1.8 MB.");
-      return;
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setAttachedPhoto({ dataUrl, label: file.name });
+      setFeedback(null);
+    } catch {
+      setFeedback("Failed to read photo.");
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAttachedPhoto({ dataUrl: reader.result, label: file.name });
-        setFeedback(null);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleAttachSamplePhoto = async (sample: (typeof SAMPLE_FIELD_PHOTOS)[number]) => {
@@ -300,15 +176,7 @@ export function IntakeWorkbench({
     try {
       const res = await fetch(sample.src);
       const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () =>
-          typeof reader.result === "string"
-            ? resolve(reader.result)
-            : reject(new Error("Read error"));
-        reader.onerror = () => reject(new Error("Failed to read photo"));
-        reader.readAsDataURL(blob);
-      });
+      const dataUrl = await readFileAsDataUrl(blob);
       setAttachedPhoto({ dataUrl, label: sample.label });
       if (!singleText.trim()) {
         setSingleText(sample.suggestedText);
@@ -334,15 +202,15 @@ export function IntakeWorkbench({
         messages: [cleaned],
         source_channel: attachedPhoto
           ? "Field Photo"
-          : listening || usedVoiceDictation
+          : voice.listening || voice.usedDictation
             ? "Voice Dictation"
             : "Web Console",
         image_data_url: attachedPhoto?.dataUrl,
         image_label: attachedPhoto?.label,
       });
-      if (listening) stopVoice();
+      if (voice.listening) voice.stop();
       setSingleText("");
-      setUsedVoiceDictation(false);
+      voice.resetUsedDictation();
       setAttachedPhoto(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setFeedback(
@@ -365,33 +233,12 @@ export function IntakeWorkbench({
       return;
     }
 
-    let messages: string[] = [];
-    if (raw.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          messages = parsed
-            .map((item) =>
-              typeof item === "string"
-                ? item
-                : typeof item?.text === "string"
-                  ? item.text
-                  : typeof item?.message === "string"
-                    ? item.message
-                    : "",
-            )
-            .filter(Boolean);
-        }
-      } catch {
-        setFeedback("Invalid JSON array format. Fix syntax or paste one message per line.");
-        return;
-      }
-    } else {
-      messages = raw
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
+    const parsed = parseBulkMessages(raw);
+    if (!parsed.ok) {
+      setFeedback(parsed.error);
+      return;
     }
+    const messages = parsed.messages;
 
     if (messages.length === 0) {
       setFeedback("No valid messages found to process.");
@@ -530,15 +377,15 @@ export function IntakeWorkbench({
                     <button
                       type="button"
                       data-testid="dictate-voice-btn"
-                      onClick={toggleVoice}
-                      aria-pressed={listening}
+                      onClick={voice.toggle}
+                      aria-pressed={voice.listening}
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
-                        listening
+                        voice.listening
                           ? "bg-[#E54D3D] text-white"
                           : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
                       }`}
                     >
-                      {listening ? (
+                      {voice.listening ? (
                         <>
                           <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Stop Mic</span>
@@ -554,11 +401,11 @@ export function IntakeWorkbench({
                 </div>
 
                 <VoiceWaveformVisualizer
-                  active={listening}
+                  active={voice.listening}
                   voiceLang={voiceLang}
-                  interimTranscript={interimTranscript}
-                  demoMode={voiceDemoActive}
-                  onStop={stopVoice}
+                  interimTranscript={voice.interimTranscript}
+                  demoMode={voice.demoActive}
+                  onStop={voice.stop}
                 />
 
                 {/* Multimodal Disaster Photo Evidence Strip */}
@@ -638,13 +485,13 @@ export function IntakeWorkbench({
               </div>
             )}
 
-            {voiceNotice && (
+            {voice.notice && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 rounded-lg px-3 py-2">
-                <span>{voiceNotice}</span>
+                <span>{voice.notice}</span>
                 <button
                   type="button"
                   data-testid="demo-voice-btn"
-                  onClick={startVoiceDemoCapture}
+                  onClick={() => voice.startDemoCapture(DEMO_VOICE_PHRASES[voiceLang])}
                   className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11.5px] font-semibold transition-colors whitespace-nowrap"
                 >
                   Voice Demo Capture
